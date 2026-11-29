@@ -625,6 +625,30 @@ test('GET /api/groups/:id/members: thành viên đã duyệt & Admin xem đượ
   assert.equal((await reqJson('GET', `/${randomUUID()}/members`)).status, 404);
 });
 
+test('GET /api/groups/:id/members: nhiều quản lý và thành viên sắp xếp đúng thứ tự (quản lý trước, joined_at tăng dần)', async () => {
+  const MGR_2 = randomUUID();
+  const MEM_EARLY = randomUUID();
+  const MEM_LATE = randomUUID();
+  sb.tables.profiles.push(
+    { id: MGR_2, full_name: 'Quản Lý Hai', avatar_url: null, major: 'KTPM', school: 'UIT', year: 4, role: 'student' },
+    { id: MEM_EARLY, full_name: 'Thành Viên Sớm', avatar_url: null, major: 'KTPM', school: 'UIT', year: 2, role: 'student' },
+    { id: MEM_LATE, full_name: 'Thành Viên Muộn', avatar_url: null, major: 'KTPM', school: 'UIT', year: 2, role: 'student' },
+  );
+  sb.tables.group_members.push(
+    { group_id: G_SE347, user_id: MEM_LATE, status: 'approved', role: 'member', joined_at: '2026-11-18T11:00:00.000Z' },
+    { group_id: G_SE347, user_id: MGR_2, status: 'approved', role: 'manager', joined_at: '2026-11-18T06:00:00.000Z' },
+    { group_id: G_SE347, user_id: MEM_EARLY, status: 'approved', role: 'member', joined_at: '2026-11-18T05:00:00.000Z' },
+  );
+
+  currentActor = ACTORS.admin;
+  const res = await reqJson('GET', `/${G_SE347}/members`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.items.map((m) => m.user_id),
+    [MGR_2, MANAGER, MEM_EARLY, MEM_LATE],
+  );
+});
+
 test('GET /api/groups/:id/posts: chỉ thành viên đã duyệt / Admin xem được, phân trang cursor mới nhất trước', async () => {
   const page1 = await reqJson('GET', `/${G_IT001}/posts?limit=1`);
   assert.equal(page1.status, 200);
@@ -654,24 +678,55 @@ test('GET /api/groups/:id/posts: chỉ thành viên đã duyệt / Admin xem đ�
   assert.equal(adm.body.items.length, 1);
 });
 
-test('POST /api/groups/:id/posts: thành viên đã duyệt đăng bài thành công; người ngoài bị 403; nội dung rỗng 400', async () => {
-  const created = await reqJson('POST', `/${G_IT001}/posts`, {
-    content: 'Thông báo lịch học bù thứ 2',
-  });
-  assert.equal(created.status, 201);
-  assert.equal(created.body.group_id, G_IT001);
-  assert.equal(created.body.author_id, STUDENT);
-  assert.equal(created.body.content, 'Thông báo lịch học bù thứ 2');
+test('GET /api/groups/:id/posts: phân trang 3 trang liên tiếp với limit=2 không trùng và không sót bài', async () => {
+  sb.tables.posts.push(
+    {
+      id: '10000000-0000-4000-8000-000000000004',
+      author_id: STUDENT,
+      group_id: G_IT001,
+      content: 'Bài 3',
+      image_urls: [],
+      created_at: '2026-11-19T11:00:00.000Z',
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000005',
+      author_id: STUDENT,
+      group_id: G_IT001,
+      content: 'Bài 4',
+      image_urls: [],
+      created_at: '2026-11-19T12:00:00.000Z',
+    },
+    {
+      id: '10000000-0000-4000-8000-000000000006',
+      author_id: STUDENT,
+      group_id: G_IT001,
+      content: 'Bài 5',
+      image_urls: [],
+      created_at: '2026-11-19T13:00:00.000Z',
+    },
+  );
 
-  const empty = await reqJson('POST', `/${G_IT001}/posts`, { content: '   ' });
-  assert.equal(empty.status, 400);
+  const p1 = await reqJson('GET', `/${G_IT001}/posts?limit=2`);
+  assert.equal(p1.status, 200);
+  assert.equal(p1.body.items.length, 2);
+  assert.equal(p1.body.has_more, true);
+  assert.ok(p1.body.next_cursor);
 
-  // Người ngoài và bị từ chối bị chặn 403
-  assert.equal((await reqJson('POST', `/${G_SE347}/posts`, { content: 'Spam' })).status, 403);
-  assert.equal((await reqJson('POST', `/${G_MAJ_SE}/posts`, { content: 'Spam' })).status, 403);
+  const p2 = await reqJson('GET', `/${G_IT001}/posts?limit=2&cursor=${encodeURIComponent(p1.body.next_cursor)}`);
+  assert.equal(p2.status, 200);
+  assert.equal(p2.body.items.length, 2);
+  assert.equal(p2.body.has_more, true);
+  assert.ok(p2.body.next_cursor);
 
-  currentActor = ACTORS.other;
-  assert.equal((await reqJson('POST', `/${G_SE347}/posts`, { content: 'Chờ duyệt' })).status, 403);
+  const p3 = await reqJson('GET', `/${G_IT001}/posts?limit=2&cursor=${encodeURIComponent(p2.body.next_cursor)}`);
+  assert.equal(p3.status, 200);
+  assert.equal(p3.body.items.length, 1);
+  assert.equal(p3.body.has_more, false);
+  assert.equal(p3.body.next_cursor, null);
+
+  const allIds = [...p1.body.items, ...p2.body.items, ...p3.body.items].map((p) => p.id);
+  assert.equal(allIds.length, 5);
+  assert.equal(new Set(allIds).size, 5);
 });
 
 test('GET /api/groups/:id/teamups: thành viên đã duyệt & Admin xem được kèm tác giả; người ngoài bị 403', async () => {

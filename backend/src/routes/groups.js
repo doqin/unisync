@@ -1,12 +1,14 @@
 // Nhóm học phần và nhóm ngành (FR-GRP-*) – phụ trách: Quốc Hướng (thqhuong).
 //
-// Hợp đồng API giai đoạn Sprint 1 (FR-GRP-01..03), sử dụng bảng `groups` và `group_members`
-// (đã thống nhất schema với module Thư viện tài liệu của Đức Trọng):
-//   - GET    /api/groups                        Danh sách nhóm (lọc `type`, tìm `q`), kèm trạng thái thành viên của tôi
+// Hợp đồng API nhóm (FR-GRP-01..05), sử dụng bảng `groups`, `group_members`, `posts`, `teamup_posts`:
+//   - GET    /api/groups                        Danh sách nhóm (lọc `type`, `mine`, tìm `q`), kèm trạng thái thành viên
 //   - GET    /api/groups/:id                    Chi tiết nhóm và trạng thái thành viên của tôi
 //   - POST   /api/groups/:id/join               Gửi yêu cầu tham gia nhóm (alias: POST /api/groups/:id/requests)
 //   - GET    /api/groups/:id/requests           Quản lý nhóm / Admin xem danh sách yêu cầu (?status=pending|approved|rejected)
 //   - PATCH  /api/groups/:id/requests/:userId   Quản lý nhóm / Admin duyệt hoặc từ chối (alias: PATCH /api/groups/:id/members/:userId)
+//   - GET    /api/groups/:id/members            Danh sách thành viên đã duyệt (quản lý xếp đầu)
+//   - GET    /api/groups/:id/posts              Bảng tin nhóm phân trang cursor (đăng bài mới qua POST /api/posts kèm group_id)
+//   - GET    /api/groups/:id/teamups            Danh sách bài tìm đồng đội trong nhóm
 import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
@@ -54,14 +56,6 @@ const reviewSchema = z.object({
 const postsQuerySchema = z.object({
   cursor: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(MAX_FEED_LIMIT).default(DEFAULT_FEED_LIMIT),
-});
-
-const createGroupPostSchema = z.strictObject({
-  content: z
-    .string()
-    .trim()
-    .min(1, 'Nội dung bài đăng không được trống')
-    .max(5000, 'Nội dung bài đăng tối đa 5000 ký tự'),
 });
 
 /** Chuẩn hóa chữ thường và bỏ dấu tiếng Việt để tìm kiếm không phân biệt dấu. */
@@ -473,41 +467,6 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
           next_cursor: hasMore ? encodeCursor(slice[slice.length - 1]) : null,
           has_more: hasMore,
         });
-      } catch (e) {
-        next(e);
-      }
-    },
-  );
-
-  // FR-GRP-05: Đăng bài viết văn bản trong nhóm (chỉ thành viên đã duyệt hoặc Admin).
-  r.post(
-    '/:id/posts',
-    validate({ params: groupIdParam, body: createGroupPostSchema }),
-    async (req, res, next) => {
-      try {
-        const sb = db();
-        await assertGroupAccess(
-          sb,
-          req.params.id,
-          req.user.id,
-          req.profile,
-          'Chỉ thành viên đã được duyệt của nhóm mới được đăng bài',
-        );
-
-        const { data: created, error } = await sb
-          .from('posts')
-          .insert({
-            author_id: req.user.id,
-            group_id: req.params.id,
-            content: req.body.content,
-            image_urls: [],
-          })
-          .select(POST_SELECT)
-          .single();
-        if (error) throw error;
-
-        const [hydrated] = await hydratePosts(sb, [created], req.user.id);
-        res.status(201).json(hydrated);
       } catch (e) {
         next(e);
       }

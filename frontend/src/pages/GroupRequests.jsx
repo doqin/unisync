@@ -10,15 +10,16 @@ import Icon from '../components/Icon.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import { api } from '../lib/api.js';
 import { errorMessage } from '../lib/errors.js';
+import GroupIcon, { IconLabel } from '../components/GroupIcon.jsx';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import '../styles/groups.css';
 
 const TOAST_MS = 2800;
 
 const STATUS_TABS = [
-  { key: 'pending', label: 'Chờ duyệt' },
-  { key: 'approved', label: 'Đã duyệt' },
-  { key: 'rejected', label: 'Đã từ chối' },
+  { key: 'pending', label: 'Chờ duyệt', icon: 'clock' },
+  { key: 'approved', label: 'Đã duyệt', icon: 'check' },
+  { key: 'rejected', label: 'Đã từ chối', icon: 'ban' },
 ];
 
 function profileSubtitle(u) {
@@ -157,15 +158,16 @@ export default function GroupRequests() {
             <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
               <div>
                 <div className="d-flex align-items-center gap-2 flex-wrap mb-1">
-                  <h1 className="h4 mb-0">Quản lý yêu cầu tham gia</h1>
+                  <h1 className="h4 mb-0">Yêu cầu tham gia</h1>
                   {group?.code && <Badge className="grp-code-badge">{group.code}</Badge>}
                 </div>
                 <p className="text-body-secondary small mb-0">
-                  {group ? `${group.name} · ${group.member_count ?? 0} thành viên` : 'Đang tải thông tin nhóm…'}
+                  <GroupIcon name="members" size={14} className="me-1" />
+                  {group ? <>{group.name} · {group.member_count ?? 0}<span className="visually-hidden"> thành viên</span></> : 'Đang tải thông tin nhóm…'}
                 </p>
               </div>
               <Button as={Link} to={`/groups/${id}`} variant="outline-primary" size="sm" className="align-self-start">
-                Xem trang nhóm
+                <IconLabel name="arrowRight">Trang nhóm</IconLabel>
               </Button>
             </div>
           </Card>
@@ -180,7 +182,9 @@ export default function GroupRequests() {
                 className={`ui-tab${statusTab === t.key ? ' active' : ''}`}
                 onClick={() => selectStatus(t.key)}
               >
-                {t.label}
+                <IconLabel name={t.icon} size={16} className="gap-2">
+                  {t.label}
+                </IconLabel>
                 {t.key === 'pending' && group?.pending_count > 0 && (
                   <Badge bg="primary" pill className="ms-2">
                     {group.pending_count}
@@ -221,7 +225,7 @@ export default function GroupRequests() {
                             </Link>
                             {item.role === 'manager' && (
                               <Badge bg="primary-subtle" text="primary-emphasis">
-                                Quản lý nhóm
+                                Quản lý
                               </Badge>
                             )}
                           </div>
@@ -246,7 +250,7 @@ export default function GroupRequests() {
                             aria-busy={busy}
                             onClick={() => handleReview(item, 'approved')}
                           >
-                            {busy ? <LoadingSpinner inline label="Đang xử lý…" /> : 'Duyệt'}
+                            {busy ? <LoadingSpinner inline label="Đang xử lý…" /> : <IconLabel name="check">Duyệt</IconLabel>}
                           </Button>
                           <Button
                             size="sm"
@@ -254,7 +258,7 @@ export default function GroupRequests() {
                             disabled={busy}
                             onClick={() => handleReview(item, 'rejected')}
                           >
-                            Từ chối
+                            <IconLabel name="x">Từ chối</IconLabel>
                           </Button>
                         </div>
                       )}

@@ -14,11 +14,12 @@
   transform: translateY(-2px);
 }
 
-.grp-code-badge {
+/* <Badge> mặc định có .bg-primary !important; cần !important để nền nhạt thắng (tương phản 1.58:1 → ~9:1). */
+.badge.grp-code-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.78rem;
   letter-spacing: 0.02em;
-  background: var(--us-primary-subtle);
+  background-color: var(--us-primary-subtle) !important;
   color: var(--us-primary-active);
   border: 1px solid rgba(var(--bs-primary-rgb), 0.2);
 }
@@ -35,7 +36,25 @@
 }
 
 .grp-search-wrap .form-control {
+  padding-left: 2.25rem;
   padding-right: 2.5rem;
+  text-overflow: ellipsis;
+}
+
+.grp-search-wrap .form-control::-webkit-search-cancel-button,
+.grp-search-wrap .form-control::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.grp-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--us-text-muted);
+  pointer-events: none;
+  z-index: 4;
 }
 
 .grp-search-clear {

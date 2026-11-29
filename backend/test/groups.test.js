@@ -177,6 +177,17 @@ function fakeSupabase() {
         return { data: updated.map((r) => ({ ...r })), error: null };
       }
 
+      if (mode === 'delete') {
+        const keep = [];
+        const deleted = [];
+        for (const r of tables[table]) {
+          if (filters.every((fn) => fn(r))) deleted.push({ ...r });
+          else keep.push(r);
+        }
+        tables[table] = keep;
+        return { data: deleted, error: null };
+      }
+
       let rows = matchRows().map((r) => ({ ...r }));
       if (orders.length > 0) {
         rows.sort((a, b) => {
@@ -251,6 +262,10 @@ function fakeSupabase() {
       update: (patch) => {
         mode = 'update';
         payload = patch;
+        return q;
+      },
+      delete: () => {
+        mode = 'delete';
         return q;
       },
       maybeSingle: async () => {
@@ -744,9 +759,63 @@ test('GET /api/groups/:id/teamups: thành viên đã duyệt & Admin xem đượ
   assert.equal((await reqJson('GET', `/${G_SE347}/teamups`)).status, 200);
 });
 
-// ───── Fallback cho phần còn lại (FR-GRP-06) ─────
+// ───── FR-GRP-06: Rời nhóm & hủy yêu cầu tham gia ─────
 
-test('các đường dẫn chưa cài đặt của module nhóm trả 501', async () => {
+test('DELETE /api/groups/:id/leave: thành viên đã duyệt rời nhóm (204), mất quyền xem bài và gọi lại bị 404', async () => {
+  const left = await reqJson('DELETE', `/${G_IT001}/leave`);
+  assert.equal(left.status, 204);
+
+  assert.equal((await reqJson('GET', `/${G_IT001}/posts`)).status, 403);
+  assert.equal((await reqJson('DELETE', `/${G_IT001}/leave`)).status, 404);
+});
+
+test('DELETE /api/groups/:id/membership: hủy yêu cầu đang pending (204), bị rejected trả 400, nhóm không có trả 404', async () => {
+  currentActor = ACTORS.other; // pending ở G_SE347
+  assert.equal((await reqJson('DELETE', `/${G_SE347}/membership`)).status, 204);
+
+  currentActor = ACTORS.student; // rejected ở G_MAJ_SE
+  assert.equal((await reqJson('DELETE', `/${G_MAJ_SE}/leave`)).status, 400);
+  assert.equal((await reqJson('DELETE', `/${randomUUID()}/leave`)).status, 404);
+});
+
+test('DELETE /api/groups/:id/leave: chặn Quản lý nhóm duy nhất rời nhóm (409), cho phép khi có Quản lý khác hoặc là Admin (204)', async () => {
+  currentActor = ACTORS.manager;
+  const detailSingle = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(detailSingle.status, 200);
+  assert.equal(detailSingle.body.manager_count, 1);
+
+  const soleRes = await reqJson('DELETE', `/${G_SE347}/leave`);
+  assert.equal(soleRes.status, 409);
+  assert.ok(
+    sb.tables.group_members.some((m) => m.group_id === G_SE347 && m.user_id === MANAGER),
+  );
+
+  // Admin hệ thống vẫn có thể rời nếu là quản lý duy nhất của một nhóm
+  sb.tables.group_members.push({
+    group_id: G_IT001,
+    user_id: ADMIN,
+    status: 'approved',
+    role: 'manager',
+    joined_at: '2026-11-18T07:00:00.000Z',
+  });
+  currentActor = ACTORS.admin;
+  assert.equal((await reqJson('DELETE', `/${G_IT001}/leave`)).status, 204);
+
+  // Thêm một Quản lý nhóm đã duyệt khác → MANAGER rời được
+  sb.tables.group_members.push({
+    group_id: G_SE347,
+    user_id: STUDENT,
+    status: 'approved',
+    role: 'manager',
+    joined_at: '2026-11-18T10:00:00.000Z',
+  });
+  currentActor = ACTORS.manager;
+  const detailMulti = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(detailMulti.body.manager_count, 2);
+  assert.equal((await reqJson('DELETE', `/${G_SE347}/leave`)).status, 204);
+});
+
+test('đường dẫn không tồn tại dưới /api/groups không còn trả 501', async () => {
   const { status } = await reqJson('GET', `/${G_SE347}/unknown-route`);
-  assert.equal(status, 501);
+  assert.equal(status, 404);
 });

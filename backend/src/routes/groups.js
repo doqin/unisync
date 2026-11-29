@@ -1,6 +1,6 @@
 // Nhóm học phần và nhóm ngành (FR-GRP-*) – phụ trách: Quốc Hướng (thqhuong).
 //
-// Hợp đồng API nhóm (FR-GRP-01..05), sử dụng bảng `groups`, `group_members`, `posts`, `teamup_posts`:
+// Hợp đồng API nhóm (FR-GRP-01..06), sử dụng bảng `groups`, `group_members`, `posts`, `teamup_posts`:
 //   - GET    /api/groups                        Danh sách nhóm (lọc `type`, `mine`, tìm `q`), kèm trạng thái thành viên
 //   - GET    /api/groups/:id                    Chi tiết nhóm và trạng thái thành viên của tôi
 //   - POST   /api/groups/:id/join               Gửi yêu cầu tham gia nhóm (alias: POST /api/groups/:id/requests)
@@ -9,11 +9,12 @@
 //   - GET    /api/groups/:id/members            Danh sách thành viên đã duyệt (quản lý xếp đầu)
 //   - GET    /api/groups/:id/posts              Bảng tin nhóm phân trang cursor (đăng bài mới qua POST /api/posts kèm group_id)
 //   - GET    /api/groups/:id/teamups            Danh sách bài tìm đồng đội trong nhóm
+//   - DELETE /api/groups/:id/leave              Rời nhóm hoặc hủy yêu cầu đang pending (alias: DELETE /api/groups/:id/membership)
 import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
-import { forbidden, HttpError, notFound } from '../lib/errors.js';
-import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
+import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
+import { canAccessGroup, canManageGroup, isAdmin } from '../lib/permissions.js';
 import {
   DEFAULT_FEED_LIMIT,
   MAX_FEED_LIMIT,
@@ -26,7 +27,6 @@ import {
   signAvatars,
 } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
-import { stub } from './_stub.js';
 
 const groupIdParam = z.object({
   id: z.uuid('Nhóm không hợp lệ'),
@@ -226,13 +226,23 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
       };
 
       if (canManage) {
-        const { count: pendingCount, error: pErr } = await sb
-          .from('group_members')
-          .select('*', { count: 'exact', head: true })
-          .eq('group_id', req.params.id)
-          .eq('status', 'pending');
-        if (pErr) throw pErr;
-        payload.pending_count = pendingCount ?? 0;
+        const [pendingRes, managerRes] = await Promise.all([
+          sb
+            .from('group_members')
+            .select('*', { count: 'exact', head: true })
+            .eq('group_id', req.params.id)
+            .eq('status', 'pending'),
+          sb
+            .from('group_members')
+            .select('*', { count: 'exact', head: true })
+            .eq('group_id', req.params.id)
+            .eq('status', 'approved')
+            .eq('role', 'manager'),
+        ]);
+        if (pendingRes.error) throw pendingRes.error;
+        if (managerRes.error) throw managerRes.error;
+        payload.pending_count = pendingRes.count ?? 0;
+        payload.manager_count = managerRes.count ?? 0;
       }
 
       res.json(payload);
@@ -507,8 +517,57 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
     }
   });
 
-  // Phần còn lại của module (rời nhóm: #24) chưa cài đặt.
-  r.use(stub('Nhóm', 'FR-GRP-06', 'Hướng'));
+  // FR-GRP-06: Thành viên rời nhóm hoặc hủy yêu cầu tham gia đang chờ duyệt.
+  const handleLeave = async (req, res, next) => {
+    try {
+      const sb = db();
+      const groupId = req.params.id;
+      await loadGroup(sb, groupId);
+
+      const { data: existing, error: exErr } = await sb
+        .from('group_members')
+        .select('group_id, user_id, status, role')
+        .eq('group_id', groupId)
+        .eq('user_id', req.user.id)
+        .maybeSingle();
+      if (exErr) throw exErr;
+      if (!existing) throw notFound('Bạn chưa tham gia nhóm này');
+      if (existing.status !== 'approved' && existing.status !== 'pending') {
+        throw badRequest('Bạn không phải thành viên của nhóm này');
+      }
+
+      if (existing.status === 'approved' && existing.role === 'manager' && !isAdmin(req.profile)) {
+        const { count: managerCount, error: mcErr } = await sb
+          .from('group_members')
+          .select('*', { count: 'exact', head: true })
+          .eq('group_id', groupId)
+          .eq('status', 'approved')
+          .eq('role', 'manager');
+        if (mcErr) throw mcErr;
+        if ((managerCount ?? 0) <= 1) {
+          throw new HttpError(
+            409,
+            'Nhóm cần ít nhất một Quản lý nhóm. Hãy chuyển quyền quản lý cho người khác trước khi rời.',
+          );
+        }
+      }
+
+      const { error: delErr } = await sb
+        .from('group_members')
+        .delete()
+        .eq('group_id', groupId)
+        .eq('user_id', req.user.id);
+      if (delErr) throw delErr;
+
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  };
+
+  r.delete('/:id/leave', validate({ params: groupIdParam }), handleLeave);
+  r.delete('/:id/membership', validate({ params: groupIdParam }), handleLeave);
+
   return r;
 }
 

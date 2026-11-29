@@ -97,10 +97,13 @@ function fakeSupabase() {
     let mode = 'select';
     let payload = null;
 
+    let queryError = null;
+
     const matchRows = () =>
       tables[table].filter((r) => filters.every((fn) => fn(r)));
 
     const execute = () => {
+      if (queryError) return { data: null, error: queryError };
       if (mode === 'insert') {
         if (
           table === 'group_members' &&
@@ -140,6 +143,7 @@ function fakeSupabase() {
         return q;
       },
       in: (k, vals) => {
+        if (vals.length > 100) queryError = { message: 'Bad Request' };
         filters.push((r) => vals.includes(r[k]));
         return q;
       },
@@ -284,6 +288,24 @@ test('GET /api/groups: tìm kiếm theo mã, tên và mô tả không dấu ti�
   const byDesc = await reqJson('GET', '?q=sinh+vien+nam+nhat');
   assert.equal(byDesc.status, 200);
   assert.deepEqual(byDesc.body.items.map((g) => g.code), ['IT001']);
+});
+
+test('GET /api/groups: xử lý tốt khi có hàng trăm nhóm (không gửi .in() quá dài gây Bad Request)', async () => {
+  for (let i = 0; i < 150; i += 1) {
+    sb.tables.groups.push({
+      id: randomUUID(),
+      type: 'course',
+      code: `CS${100 + i}`,
+      name: `Học phần mẫu ${i}`,
+      description: 'Mô tả học phần',
+      created_at: '2026-11-18T08:00:00.000Z',
+    });
+  }
+  const { status, body } = await reqJson('GET', '');
+  assert.equal(status, 200);
+  assert.equal(body.items.length, 153);
+  const se347 = body.items.find((g) => g.code === 'SE347');
+  assert.equal(se347.member_count, 1);
 });
 
 test('GET /api/groups: từ chối type không hợp lệ (400)', async () => {

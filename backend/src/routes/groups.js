@@ -112,13 +112,12 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .eq('user_id', req.user.id);
       if (mErr) throw mErr;
 
-      const filteredIds = filtered.map((g) => g.id);
       const memberCounts = new Map();
-      if (filteredIds.length > 0) {
+      if (filtered.length > 0) {
+        // Không truyền .in('group_id', filteredIds) vì danh sách >600 môn UIT sẽ vượt giới hạn độ dài URL của PostgREST.
         const { data: approvedRows, error: cErr } = await sb
           .from('group_members')
           .select('group_id')
-          .in('group_id', filteredIds)
           .eq('status', 'approved');
         if (cErr) throw cErr;
         for (const row of approvedRows ?? []) {

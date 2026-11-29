@@ -4,12 +4,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
 import Icon from '../components/Icon.jsx';
+import LoadMore from '../components/LoadMore.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import { api } from '../lib/api.js';
 import { errorMessage } from '../lib/errors.js';
 import '../styles/groups.css';
 
 const TOAST_MS = 2800;
+const PAGE_SIZE = 24;
 
 const TABS = [
   { key: 'all', label: 'Tất cả' },
@@ -50,6 +52,7 @@ export default function Groups() {
 
   const [draftQ, setDraftQ] = useState(q);
   const [items, setItems] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -168,9 +171,15 @@ export default function Groups() {
     }
   }
 
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [type, mine, q]);
+
   const visibleItems = mine
     ? items.filter((g) => g.my_status === 'approved' || g.my_status === 'pending')
     : items;
+  const pagedItems = visibleItems.slice(0, visibleCount);
+  const hasMore = visibleCount < visibleItems.length;
 
   const emptyTitle = mine
     ? 'Bạn chưa tham gia nhóm nào'
@@ -262,11 +271,14 @@ export default function Groups() {
           ) : null
         }
       >
+        <p className="small text-body-secondary mb-3">
+          {visibleItems.length} nhóm{q ? ` khớp “${q}”` : ''}
+        </p>
         <Row xs={1} md={2} lg={3} className="g-3">
-          {visibleItems.map((g, idx) => {
+          {pagedItems.map((g, idx) => {
             const st = statusMeta(g);
             const isBusy = busyGroupId === g.id;
-            const delay = `${Math.min(idx, 12) * 35}ms`;
+            const delay = `${Math.min(idx % PAGE_SIZE, 12) * 35}ms`;
             return (
               <Col key={g.id}>
                 <Card className="grp-card h-100 ui-fade-up" style={{ animationDelay: delay }}>
@@ -347,6 +359,11 @@ export default function Groups() {
             );
           })}
         </Row>
+        <LoadMore
+          hasMore={hasMore}
+          onLoadMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
+          label={`Tải thêm nhóm (${visibleItems.length - pagedItems.length} còn lại)`}
+        />
       </AsyncState>
 
       <div className="ui-toast-layer" role="status" aria-live="polite">

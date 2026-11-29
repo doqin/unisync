@@ -504,6 +504,32 @@ test('PATCH /api/groups/:id/requests/:userId: kiểm tra quyền (403), không t
   );
 });
 
+test('PATCH /api/groups/:id/requests/:userId: chặn sửa thành viên đã approved (409), từ chối trùng (409) và cho phép duyệt lại rejected (200)', async () => {
+  // Admin không thể từ chối quản lý đang active (approved) qua route duyệt yêu cầu
+  currentActor = ACTORS.admin;
+  const rejectActiveMgr = await reqJson('PATCH', `/${G_SE347}/requests/${MANAGER}`, { status: 'rejected' });
+  assert.equal(rejectActiveMgr.status, 409);
+
+  // Không thể duyệt lại thành viên đã approved (tránh ghi đè joined_at)
+  const originalJoinedAt = sb.tables.group_members.find(
+    (m) => m.group_id === G_IT001 && m.user_id === STUDENT,
+  ).joined_at;
+  const reapproveMember = await reqJson('PATCH', `/${G_IT001}/requests/${STUDENT}`, { status: 'approved' });
+  assert.equal(reapproveMember.status, 409);
+  const afterJoinedAt = sb.tables.group_members.find(
+    (m) => m.group_id === G_IT001 && m.user_id === STUDENT,
+  ).joined_at;
+  assert.equal(afterJoinedAt, originalJoinedAt);
+
+  // Từ chối yêu cầu đã rejected trước đó → 409; duyệt lại rejected → 200
+  const dupReject = await reqJson('PATCH', `/${G_MAJ_SE}/requests/${STUDENT}`, { status: 'rejected' });
+  assert.equal(dupReject.status, 409);
+
+  const reApproveRejected = await reqJson('PATCH', `/${G_MAJ_SE}/requests/${STUDENT}`, { status: 'approved' });
+  assert.equal(reApproveRejected.status, 200);
+  assert.equal(reApproveRejected.body.status, 'approved');
+});
+
 // ───── Fallback cho phần Sprint 3 (FR-GRP-04..06) ─────
 
 test('các đường dẫn chưa cài đặt của module nhóm trả 501', async () => {

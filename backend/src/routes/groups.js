@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { forbidden, HttpError, notFound } from '../lib/errors.js';
 import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
+import { signAvatars } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { stub } from './_stub.js';
 
@@ -334,6 +335,15 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .maybeSingle();
       if (exErr) throw exErr;
       if (!existing) throw notFound('Không tìm thấy yêu cầu tham gia nhóm');
+      if (existing.status === 'approved') {
+        throw new HttpError(409, 'Thành viên này đã được duyệt, không thể thay đổi trạng thái qua mục duyệt yêu cầu');
+      }
+      if (existing.status === 'rejected' && req.body.status === 'rejected') {
+        throw new HttpError(409, 'Yêu cầu này đã bị từ chối trước đó');
+      }
+      if (req.body.status === 'rejected' && existing.user_id === req.user.id) {
+        throw forbidden('Không thể tự từ chối chính mình');
+      }
 
       const patch = { status: req.body.status };
       if (req.body.status === 'approved') patch.joined_at = new Date().toISOString();

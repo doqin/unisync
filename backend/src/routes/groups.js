@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { forbidden, HttpError, notFound } from '../lib/errors.js';
 import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
+import { signAvatars } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { stub } from './_stub.js';
 
@@ -262,6 +263,9 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .insert({ group_id: groupId, user_id: req.user.id, status: 'pending', role: 'member' })
         .select()
         .single();
+      if (insErr?.code === '23505') {
+        throw new HttpError(409, 'Yêu cầu tham gia nhóm đang chờ duyệt');
+      }
       if (insErr) throw insErr;
       res.status(201).json(created);
     } catch (e) {
@@ -302,7 +306,8 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
           .in('id', userIds);
         if (pErr) throw pErr;
 
-        const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+        const signedProfiles = await signAvatars(sb, profiles ?? []);
+        const profileMap = new Map(signedProfiles.map((p) => [p.id, p]));
         const items = list.map((m) => ({
           ...m,
           user: profileMap.get(m.user_id) ?? null,
@@ -330,6 +335,15 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .maybeSingle();
       if (exErr) throw exErr;
       if (!existing) throw notFound('Không tìm thấy yêu cầu tham gia nhóm');
+      if (existing.status === 'approved') {
+        throw new HttpError(409, 'Thành viên này đã được duyệt, không thể thay đổi trạng thái qua mục duyệt yêu cầu');
+      }
+      if (existing.status === 'rejected' && req.body.status === 'rejected') {
+        throw new HttpError(409, 'Yêu cầu này đã bị từ chối trước đó');
+      }
+      if (req.body.status === 'rejected' && existing.user_id === req.user.id) {
+        throw forbidden('Không thể tự từ chối chính mình');
+      }
 
       const patch = { status: req.body.status };
       if (req.body.status === 'approved') patch.joined_at = new Date().toISOString();

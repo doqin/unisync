@@ -91,6 +91,48 @@ function fakeSupabase() {
         joined_at: '2026-11-18T09:30:00.000Z',
       },
     ],
+    posts: [
+      {
+        id: '10000000-0000-4000-8000-000000000001',
+        author_id: MANAGER,
+        group_id: G_SE347,
+        content: 'Chào mừng các bạn đến với nhóm SE347',
+        image_urls: [],
+        created_at: '2026-11-19T08:00:00.000Z',
+      },
+      {
+        id: '10000000-0000-4000-8000-000000000002',
+        author_id: STUDENT,
+        group_id: G_IT001,
+        content: 'Chia sẻ đề cương ôn tập IT001',
+        image_urls: [],
+        created_at: '2026-11-19T09:00:00.000Z',
+      },
+      {
+        id: '10000000-0000-4000-8000-000000000003',
+        author_id: STUDENT,
+        group_id: G_IT001,
+        content: 'Hỏi bài tập con trỏ tuần 5',
+        image_urls: [],
+        created_at: '2026-11-19T10:00:00.000Z',
+      },
+    ],
+    comments: [],
+    likes: [],
+    teamup_posts: [
+      {
+        id: '20000000-0000-4000-8000-000000000001',
+        group_id: G_SE347,
+        author_id: MANAGER,
+        title: 'Tìm 2 bạn làm đồ án React + Express',
+        description: 'Cần bạn phụ trách frontend và test',
+        roles_needed: ['Frontend', 'Tester'],
+        slots: 2,
+        deadline: '2026-12-05T00:00:00.000Z',
+        status: 'open',
+        created_at: '2026-11-19T11:00:00.000Z',
+      },
+    ],
   };
 
   const from = (table) => {
@@ -98,6 +140,7 @@ function fakeSupabase() {
     const orders = [];
     let selectOpts = null;
     let rangeBounds = null;
+    let limitCount = null;
     let mode = 'select';
     let payload = null;
 
@@ -117,12 +160,13 @@ function fakeSupabase() {
         ) {
           return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
-        const row = {
-          status: 'pending',
-          role: 'member',
-          joined_at: new Date().toISOString(),
-          ...payload,
-        };
+        const defaults =
+          table === 'group_members'
+            ? { status: 'pending', role: 'member', joined_at: new Date().toISOString() }
+            : table === 'posts'
+              ? { id: randomUUID(), image_urls: [], created_at: new Date().toISOString() }
+              : { id: randomUUID(), created_at: new Date().toISOString() };
+        const row = { ...defaults, ...payload };
         tables[table].push(row);
         return { data: [{ ...row }], error: null };
       }
@@ -154,6 +198,7 @@ function fakeSupabase() {
         // Mô phỏng giới hạn 1000 dòng mặc định của PostgREST khi không truyền .range().
         rows = rows.slice(0, 1000);
       }
+      if (limitCount !== null) rows = rows.slice(0, limitCount);
       return { data: rows, count: countVal, error: null };
     };
 
@@ -164,6 +209,21 @@ function fakeSupabase() {
       },
       eq: (k, v) => {
         filters.push((r) => r[k] === v);
+        return q;
+      },
+      lt: (k, v) => {
+        filters.push((r) => String(r[k] ?? '') < String(v));
+        return q;
+      },
+      or: (expr) => {
+        const m = /^created_at\.lt\.([^,]+),and\(created_at\.eq\.([^,]+),id\.lt\.([^)]+)\)$/.exec(expr);
+        if (m) {
+          const [, tsLt, tsEq, idLt] = m;
+          filters.push((r) => {
+            const c = Date.parse(r.created_at);
+            return c < Date.parse(tsLt) || (c === Date.parse(tsEq) && String(r.id) < String(idLt));
+          });
+        }
         return q;
       },
       in: (k, vals) => {
@@ -177,6 +237,10 @@ function fakeSupabase() {
       },
       range: (fromIdx, toIdx) => {
         rangeBounds = [fromIdx, toIdx];
+        return q;
+      },
+      limit: (n) => {
+        limitCount = n;
         return q;
       },
       insert: (row) => {
@@ -530,9 +594,104 @@ test('PATCH /api/groups/:id/requests/:userId: chặn sửa thành viên đã app
   assert.equal(reApproveRejected.body.status, 'approved');
 });
 
-// ───── Fallback cho phần Sprint 3 (FR-GRP-04..06) ─────
+// ───── FR-GRP-04, FR-GRP-05: Thành viên, bảng tin nhóm, đăng bài nhóm & team-up ─────
+
+test('GET /api/groups/:id/members: thành viên đã duyệt & Admin xem được, manager xếp đầu; người ngoài bị chặn 403', async () => {
+  // Thêm 1 thành viên duyệt trễ hơn MANAGER để kiểm tra sắp xếp manager lên trước.
+  sb.tables.group_members.push({
+    group_id: G_SE347,
+    user_id: STUDENT,
+    status: 'approved',
+    role: 'member',
+    joined_at: '2026-11-18T07:00:00.000Z',
+  });
+
+  const ok = await reqJson('GET', `/${G_SE347}/members`);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(
+    ok.body.items.map((m) => m.user_id),
+    [MANAGER, STUDENT],
+  );
+  assert.equal(ok.body.items[0].role, 'manager');
+
+  currentActor = ACTORS.other; // pending
+  assert.equal((await reqJson('GET', `/${G_SE347}/members`)).status, 403);
+
+  currentActor = ACTORS.student; // rejected ở MAJ-SE
+  assert.equal((await reqJson('GET', `/${G_MAJ_SE}/members`)).status, 403);
+
+  currentActor = ACTORS.admin;
+  assert.equal((await reqJson('GET', `/${G_SE347}/members`)).status, 200);
+  assert.equal((await reqJson('GET', `/${randomUUID()}/members`)).status, 404);
+});
+
+test('GET /api/groups/:id/posts: chỉ thành viên đã duyệt / Admin xem được, phân trang cursor mới nhất trước', async () => {
+  const page1 = await reqJson('GET', `/${G_IT001}/posts?limit=1`);
+  assert.equal(page1.status, 200);
+  assert.equal(page1.body.items.length, 1);
+  assert.equal(page1.body.items[0].content, 'Hỏi bài tập con trỏ tuần 5');
+  assert.equal(page1.body.has_more, true);
+  assert.ok(page1.body.next_cursor);
+
+  const page2 = await reqJson(
+    'GET',
+    `/${G_IT001}/posts?limit=1&cursor=${encodeURIComponent(page1.body.next_cursor)}`,
+  );
+  assert.equal(page2.status, 200);
+  assert.equal(page2.body.items.length, 1);
+  assert.equal(page2.body.items[0].content, 'Chia sẻ đề cương ôn tập IT001');
+  assert.equal(page2.body.has_more, false);
+
+  // Người ngoài / pending / rejected bị chặn 403
+  assert.equal((await reqJson('GET', `/${G_SE347}/posts`)).status, 403);
+  assert.equal((await reqJson('GET', `/${G_MAJ_SE}/posts`)).status, 403);
+  currentActor = ACTORS.other;
+  assert.equal((await reqJson('GET', `/${G_SE347}/posts`)).status, 403);
+
+  currentActor = ACTORS.admin;
+  const adm = await reqJson('GET', `/${G_SE347}/posts`);
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.items.length, 1);
+});
+
+test('POST /api/groups/:id/posts: thành viên đã duyệt đăng bài thành công; người ngoài bị 403; nội dung rỗng 400', async () => {
+  const created = await reqJson('POST', `/${G_IT001}/posts`, {
+    content: 'Thông báo lịch học bù thứ 2',
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.group_id, G_IT001);
+  assert.equal(created.body.author_id, STUDENT);
+  assert.equal(created.body.content, 'Thông báo lịch học bù thứ 2');
+
+  const empty = await reqJson('POST', `/${G_IT001}/posts`, { content: '   ' });
+  assert.equal(empty.status, 400);
+
+  // Người ngoài và bị từ chối bị chặn 403
+  assert.equal((await reqJson('POST', `/${G_SE347}/posts`, { content: 'Spam' })).status, 403);
+  assert.equal((await reqJson('POST', `/${G_MAJ_SE}/posts`, { content: 'Spam' })).status, 403);
+
+  currentActor = ACTORS.other;
+  assert.equal((await reqJson('POST', `/${G_SE347}/posts`, { content: 'Chờ duyệt' })).status, 403);
+});
+
+test('GET /api/groups/:id/teamups: thành viên đã duyệt & Admin xem được kèm tác giả; người ngoài bị 403', async () => {
+  currentActor = ACTORS.manager;
+  const ok = await reqJson('GET', `/${G_SE347}/teamups`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.items.length, 1);
+  assert.equal(ok.body.items[0].title, 'Tìm 2 bạn làm đồ án React + Express');
+  assert.equal(ok.body.items[0].author.full_name, 'Trần Quản Lý');
+
+  currentActor = ACTORS.student;
+  assert.equal((await reqJson('GET', `/${G_SE347}/teamups`)).status, 403);
+
+  currentActor = ACTORS.admin;
+  assert.equal((await reqJson('GET', `/${G_SE347}/teamups`)).status, 200);
+});
+
+// ───── Fallback cho phần còn lại (FR-GRP-06) ─────
 
 test('các đường dẫn chưa cài đặt của module nhóm trả 501', async () => {
-  const { status } = await reqJson('GET', `/${G_SE347}/posts`);
+  const { status } = await reqJson('GET', `/${G_SE347}/unknown-route`);
   assert.equal(status, 501);
 });

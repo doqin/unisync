@@ -12,7 +12,17 @@ import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { forbidden, HttpError, notFound } from '../lib/errors.js';
 import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
-import { signAvatars } from '../lib/posts.js';
+import {
+  DEFAULT_FEED_LIMIT,
+  MAX_FEED_LIMIT,
+  POST_SELECT,
+  applyCursorFilter,
+  assertGroupAccess,
+  encodeCursor,
+  hydratePosts,
+  loadSignedAuthors,
+  signAvatars,
+} from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { stub } from './_stub.js';
 
@@ -39,6 +49,19 @@ const reviewSchema = z.object({
   status: z.enum(['approved', 'rejected'], {
     message: 'Trạng thái duyệt phải là approved hoặc rejected',
   }),
+});
+
+const postsQuerySchema = z.object({
+  cursor: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_FEED_LIMIT).default(DEFAULT_FEED_LIMIT),
+});
+
+const createGroupPostSchema = z.strictObject({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Nội dung bài đăng không được trống')
+    .max(5000, 'Nội dung bài đăng tối đa 5000 ký tự'),
 });
 
 /** Chuẩn hóa chữ thường và bỏ dấu tiếng Việt để tìm kiếm không phân biệt dấu. */
@@ -366,8 +389,167 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
   r.patch('/:id/requests/:userId', validate({ params: memberParams, body: reviewSchema }), handleReview);
   r.patch('/:id/members/:userId', validate({ params: memberParams, body: reviewSchema }), handleReview);
 
-  // Phần còn lại của module (tab nhóm, bài đăng nhóm, rời nhóm: #23–#24) chưa cài đặt.
-  r.use(stub('Nhóm', 'FR-GRP-04..06', 'Hướng'));
+  // FR-GRP-04: Danh sách thành viên đã duyệt của nhóm (chỉ thành viên đã duyệt hoặc Admin).
+  r.get('/:id/members', validate({ params: groupIdParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      await assertGroupAccess(
+        sb,
+        req.params.id,
+        req.user.id,
+        req.profile,
+        'Chỉ thành viên đã được duyệt mới xem được danh sách thành viên',
+      );
+
+      const { data: members, error: mErr } = await sb
+        .from('group_members')
+        .select('group_id, user_id, status, role, joined_at')
+        .eq('group_id', req.params.id)
+        .eq('status', 'approved')
+        .order('joined_at');
+      if (mErr) throw mErr;
+
+      const list = members ?? [];
+      if (list.length === 0) return res.json({ items: [] });
+
+      const userIds = list.map((m) => m.user_id);
+      const { data: profiles, error: pErr } = await sb
+        .from('profiles')
+        .select('id, full_name, avatar_url, major, school, year')
+        .in('id', userIds);
+      if (pErr) throw pErr;
+
+      const signed = await signAvatars(sb, profiles ?? []);
+      const profileMap = new Map(signed.map((p) => [p.id, p]));
+      const items = list
+        .map((m) => ({
+          ...m,
+          user: profileMap.get(m.user_id) ?? null,
+        }))
+        .sort((a, b) => {
+          const mgrDiff = (b.role === 'manager' ? 1 : 0) - (a.role === 'manager' ? 1 : 0);
+          if (mgrDiff !== 0) return mgrDiff;
+          return String(a.joined_at ?? '').localeCompare(String(b.joined_at ?? ''));
+        });
+
+      res.json({ items });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-GRP-04, FR-GRP-05: Bảng tin nhóm (chỉ thành viên đã duyệt hoặc Admin).
+  r.get(
+    '/:id/posts',
+    validate({ params: groupIdParam, query: postsQuerySchema }),
+    async (req, res, next) => {
+      try {
+        const sb = db();
+        await assertGroupAccess(
+          sb,
+          req.params.id,
+          req.user.id,
+          req.profile,
+          'Chỉ thành viên đã được duyệt của nhóm mới xem được bảng tin nhóm',
+        );
+
+        const limit = Number(req.query.limit ?? DEFAULT_FEED_LIMIT);
+        let q = sb.from('posts').select(POST_SELECT).eq('group_id', req.params.id);
+        q = applyCursorFilter(q, req.query.cursor);
+
+        const { data: rows, error } = await q
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(limit + 1);
+        if (error) throw error;
+
+        const list = rows ?? [];
+        const hasMore = list.length > limit;
+        const slice = list.slice(0, limit);
+        const items = slice.length ? await hydratePosts(sb, slice, req.user.id) : [];
+
+        res.json({
+          items,
+          next_cursor: hasMore ? encodeCursor(slice[slice.length - 1]) : null,
+          has_more: hasMore,
+        });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+
+  // FR-GRP-05: Đăng bài viết văn bản trong nhóm (chỉ thành viên đã duyệt hoặc Admin).
+  r.post(
+    '/:id/posts',
+    validate({ params: groupIdParam, body: createGroupPostSchema }),
+    async (req, res, next) => {
+      try {
+        const sb = db();
+        await assertGroupAccess(
+          sb,
+          req.params.id,
+          req.user.id,
+          req.profile,
+          'Chỉ thành viên đã được duyệt của nhóm mới được đăng bài',
+        );
+
+        const { data: created, error } = await sb
+          .from('posts')
+          .insert({
+            author_id: req.user.id,
+            group_id: req.params.id,
+            content: req.body.content,
+            image_urls: [],
+          })
+          .select(POST_SELECT)
+          .single();
+        if (error) throw error;
+
+        const [hydrated] = await hydratePosts(sb, [created], req.user.id);
+        res.status(201).json(hydrated);
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+
+  // FR-GRP-04: Danh sách bài team-up trong nhóm (chỉ thành viên đã duyệt hoặc Admin).
+  r.get('/:id/teamups', validate({ params: groupIdParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      await assertGroupAccess(
+        sb,
+        req.params.id,
+        req.user.id,
+        req.profile,
+        'Chỉ thành viên đã được duyệt mới xem được bài tìm đồng đội của nhóm',
+      );
+
+      const { data: rows, error } = await sb
+        .from('teamup_posts')
+        .select('id, group_id, author_id, title, description, roles_needed, slots, deadline, status, created_at')
+        .eq('group_id', req.params.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+
+      const list = rows ?? [];
+      if (list.length === 0) return res.json({ items: [] });
+
+      const authorMap = await loadSignedAuthors(sb, list.map((t) => t.author_id));
+      const items = list.map((t) => ({
+        ...t,
+        author: authorMap.get(t.author_id) ?? null,
+      }));
+
+      res.json({ items });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Phần còn lại của module (rời nhóm: #24) chưa cài đặt.
+  r.use(stub('Nhóm', 'FR-GRP-06', 'Hướng'));
   return r;
 }
 

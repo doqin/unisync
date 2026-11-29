@@ -172,7 +172,16 @@ function fakeSupabase() {
     return q;
   };
 
-  return { tables, from };
+  const storage = {
+    from: () => ({
+      createSignedUrls: async (paths) => ({
+        data: paths.map((p) => ({ path: p, signedUrl: `https://sb.test/sign/${p}` })),
+        error: null,
+      }),
+    }),
+  };
+
+  return { tables, from, storage };
 }
 
 let sb, server, base, currentActor;
@@ -231,9 +240,20 @@ test('GET /api/groups: trả danh sách nhóm sắp xếp theo tên kèm my_stat
   const byCode = Object.fromEntries(body.items.map((g) => [g.code, g]));
   assert.equal(byCode.SE347.my_status, null);
   assert.equal(byCode.SE347.my_role, null);
+  assert.equal(byCode.SE347.member_count, 1);
+  assert.equal(byCode.SE347.can_manage, false);
   assert.equal(byCode.IT001.my_status, 'approved');
   assert.equal(byCode.IT001.my_role, 'member');
+  assert.equal(byCode.IT001.member_count, 1);
+  assert.equal(byCode.IT001.can_manage, false);
   assert.equal(byCode['MAJ-SE'].my_status, 'rejected');
+  assert.equal(byCode['MAJ-SE'].member_count, 0);
+
+  currentActor = ACTORS.manager;
+  const mgrRes = await reqJson('GET', '');
+  const mgrByCode = Object.fromEntries(mgrRes.body.items.map((g) => [g.code, g]));
+  assert.equal(mgrByCode.SE347.can_manage, true);
+  assert.equal(mgrByCode.IT001.can_manage, false);
 });
 
 test('GET /api/groups: lọc theo type=course và type=major', async () => {
@@ -271,12 +291,37 @@ test('GET /api/groups: từ chối type không hợp lệ (400)', async () => {
   assert.equal(status, 400);
 });
 
-test('GET /api/groups/:id: trả chi tiết nhóm, 404 khi không có, 400 khi UUID sai', async () => {
+test('GET /api/groups/:id: trả chi tiết nhóm, member_count, pending_count theo quyền, 404/400', async () => {
   const ok = await reqJson('GET', `/${G_IT001}`);
   assert.equal(ok.status, 200);
   assert.equal(ok.body.code, 'IT001');
+  assert.equal(ok.body.member_count, 1);
   assert.equal(ok.body.my_status, 'approved');
   assert.equal(ok.body.my_role, 'member');
+  assert.equal(ok.body.can_access, true);
+  assert.equal(ok.body.can_manage, false);
+  assert.equal(ok.body.pending_count, undefined);
+
+  const outside = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(outside.status, 200);
+  assert.equal(outside.body.can_access, false);
+  assert.equal(outside.body.can_manage, false);
+  assert.equal(outside.body.pending_count, undefined);
+
+  currentActor = ACTORS.manager;
+  const mgr = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(mgr.status, 200);
+  assert.equal(mgr.body.member_count, 1);
+  assert.equal(mgr.body.can_access, true);
+  assert.equal(mgr.body.can_manage, true);
+  assert.equal(mgr.body.pending_count, 2);
+
+  currentActor = ACTORS.admin;
+  const adm = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.can_access, true);
+  assert.equal(adm.body.can_manage, true);
+  assert.equal(adm.body.pending_count, 2);
 
   assert.equal((await reqJson('GET', `/${randomUUID()}`)).status, 404);
   assert.equal((await reqJson('GET', '/khong-hop-le')).status, 400);

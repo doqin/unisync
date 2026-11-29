@@ -1,5 +1,633 @@
-import PageStub from '../components/PageStub.jsx';
+// Chi tiết nhóm: thông tin nhóm, 4 tab (bảng tin, tài liệu, team-up, thành viên) và đăng bài nhóm
+// (FR-GRP-04, FR-GRP-05) – phụ trách: Quốc Hướng (thqhuong).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Badge, Button, Card, Col, Container, ListGroup, Row } from 'react-bootstrap';
+import AsyncState from '../components/AsyncState.jsx';
+import Avatar from '../components/Avatar.jsx';
+import BackButton from '../components/BackButton.jsx';
+import DocCard from '../components/DocCard.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import Icon from '../components/Icon.jsx';
+import LoadMore from '../components/LoadMore.jsx';
+import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import PostCard from '../components/PostCard.jsx';
+import PostComposer from '../components/PostComposer.jsx';
+import usePagedList from '../hooks/usePagedList.js';
+import { api } from '../lib/api.js';
+import { errorMessage } from '../lib/errors.js';
+import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
+import '../styles/groups.css';
+import '../styles/library.css';
+import '../styles/social.css';
+
+const TOAST_MS = 2800;
+const FEED_LIMIT = 10;
+
+const DETAIL_TABS = [
+  { key: 'feed', label: 'Bảng tin' },
+  { key: 'documents', label: 'Tài liệu' },
+  { key: 'teamups', label: 'Team-up' },
+  { key: 'members', label: 'Thành viên' },
+];
+
+const TEAMUP_STATUS = {
+  open: { label: 'Đang mở', bg: 'success-subtle', text: 'success-emphasis' },
+  filled: { label: 'Đã đủ', bg: 'warning-subtle', text: 'warning-emphasis' },
+  closed: { label: 'Đã đóng', bg: 'secondary-subtle', text: 'secondary-emphasis' },
+};
+
+function memberSubtitle(u) {
+  if (!u) return '';
+  return [u.major, u.school, u.year ? `Năm ${u.year}` : null].filter(Boolean).join(' · ');
+}
+
+function GroupFeedTab({ group, onToast }) {
+  const [items, setItems] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reqRef = useRef(0);
+
+  useEffect(() => {
+    let alive = true;
+    const reqId = ++reqRef.current;
+    setLoading(true);
+    setError(null);
+
+    api(`/groups/${group.id}/posts?limit=${FEED_LIMIT}`)
+      .then((res) => {
+        if (!alive || reqRef.current !== reqId) return;
+        setItems(Array.isArray(res?.items) ? res.items : []);
+        setNextCursor(res?.next_cursor ?? null);
+        setHasMore(Boolean(res?.has_more));
+      })
+      .catch((ex) => {
+        if (!alive || reqRef.current !== reqId) return;
+        setError(ex);
+      })
+      .finally(() => {
+        if (alive && reqRef.current === reqId) setLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [group.id, reloadKey]);
+
+  async function loadMore() {
+    if (loading || loadingMore || !hasMore || !nextCursor) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const res = await api(
+        `/groups/${group.id}/posts?limit=${FEED_LIMIT}&cursor=${encodeURIComponent(nextCursor)}`,
+      );
+      const extra = Array.isArray(res?.items) ? res.items : [];
+      setItems((cur) => {
+        const seen = new Set(cur.map((x) => x.id));
+        return [...cur, ...extra.filter((x) => !seen.has(x.id))];
+      });
+      setNextCursor(res?.next_cursor ?? null);
+      setHasMore(Boolean(res?.has_more));
+    } catch (ex) {
+      setError(ex);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  function handleCreated(created) {
+    setItems((cur) => [created, ...cur.filter((x) => x.id !== created.id)]);
+    onToast('Đã đăng bài viết vào nhóm');
+  }
+
+  function handleUpdated(updated, source) {
+    setItems((cur) => cur.map((x) => (x.id === updated.id ? updated : x)));
+    if (source === 'edit') onToast('Đã cập nhật bài viết');
+  }
+
+  function handleDeleted(postId) {
+    setItems((cur) => cur.filter((x) => x.id !== postId));
+    onToast('Đã xóa bài viết');
+  }
+
+  return (
+    <div className="grp-feed-col mx-auto">
+      <PostComposer
+        groupId={group.id}
+        placeholder={`Chia sẻ thảo luận trong ${group.name}…`}
+        onCreated={handleCreated}
+      />
+
+      <AsyncState
+        loading={loading}
+        error={error}
+        empty={!loading && items.length === 0}
+        onRetry={items.length > 0 ? loadMore : () => setReloadKey((k) => k + 1)}
+        errorTitle="Không tải được bảng tin nhóm"
+        emptyTitle="Chưa có bài đăng nào trong nhóm"
+        emptyMessage="Hãy là người đầu tiên đặt câu hỏi hoặc chia sẻ tài liệu học tập."
+      >
+        {items.map((post) => (
+          <PostCard
+            key={post.id}
+            post={post}
+            onUpdated={handleUpdated}
+            onDeleted={handleDeleted}
+          />
+        ))}
+        <LoadMore hasMore={hasMore} loading={loadingMore} onLoadMore={loadMore} />
+      </AsyncState>
+    </div>
+  );
+}
+
+function GroupDocumentsTab({ group }) {
+  const isCourse = group.type === 'course';
+  const subjectLabel = group.code ? `${group.code} – ${group.name}` : group.name;
+
+  const list = usePagedList(
+    (page) => {
+      if (!isCourse) return Promise.resolve({ items: [], has_more: false });
+      return api(`/documents?group_id=${group.id}&page=${page}`);
+    },
+    [group.id, isCourse],
+  );
+
+  if (!isCourse) {
+    return (
+      <EmptyState
+        title="Thư viện gắn theo nhóm học phần"
+        message="Tài liệu học tập được chia sẻ theo từng môn học cụ thể."
+        action={
+          <Button as={Link} to="/library" variant="outline-primary" size="sm">
+            Mở Thư viện tài liệu
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <p className="text-body-secondary small mb-0">
+          Tài liệu được chia sẻ trong học phần {subjectLabel}.
+        </p>
+        <Button as={Link} to={`/library/new?group=${group.id}`} size="sm" variant="primary">
+          Tải lên tài liệu
+        </Button>
+      </div>
+
+      <AsyncState
+        loading={list.loading}
+        error={list.error}
+        empty={!list.loading && list.items.length === 0}
+        onRetry={list.retry}
+        errorTitle="Không tải được danh sách tài liệu"
+        emptyTitle="Chưa có tài liệu nào"
+        emptyMessage="Nhóm học phần này chưa có tài liệu được chia sẻ."
+        emptyAction={
+          <Button as={Link} to={`/library/new?group=${group.id}`} size="sm" variant="outline-primary">
+            Tải lên tài liệu đầu tiên
+          </Button>
+        }
+      >
+        <Row xs={1} md={2} className="g-3">
+          {list.items.map((doc, i) => (
+            <Col key={doc.id}>
+              <DocCard doc={doc} subject={subjectLabel} view="list" index={i} compact />
+            </Col>
+          ))}
+        </Row>
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
+      </AsyncState>
+    </>
+  );
+}
+
+function GroupTeamupsTab({ group }) {
+  const isCourse = group.type === 'course';
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(isCourse);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!isCourse) {
+      setItems([]);
+      setLoading(false);
+      setError(null);
+      return undefined;
+    }
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    api(`/groups/${group.id}/teamups`)
+      .then((res) => {
+        if (alive) setItems(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch((ex) => {
+        if (alive) setError(ex);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [group.id, isCourse, reloadKey]);
+
+  if (!isCourse) {
+    return (
+      <EmptyState
+        title="Team-up gắn theo nhóm học phần"
+        message="Các bài tìm đồng đội làm bài tập lớn/đồ án được tạo trong từng nhóm học phần."
+        action={
+          <Button as={Link} to="/teamups" variant="outline-primary" size="sm">
+            Xem bảng Team-up
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <p className="text-body-secondary small mb-0">
+          Bài tìm đồng đội trong nhóm {group.code ? `${group.code} – ${group.name}` : group.name}.
+        </p>
+        <Button as={Link} to={`/teamups?group_id=${group.id}`} size="sm" variant="outline-primary">
+          Mở bảng Team-up
+        </Button>
+      </div>
+
+      <AsyncState
+        loading={loading}
+        error={error}
+        empty={!loading && !error && items.length === 0}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        errorTitle="Không tải được danh sách Team-up"
+        emptyTitle="Chưa có bài tìm đồng đội"
+        emptyMessage="Hiện chưa có tin tuyển thành viên nào trong nhóm học phần này."
+        emptyAction={
+          <Button as={Link} to="/teamups" size="sm" variant="outline-primary">
+            Đi tới trang Team-up
+          </Button>
+        }
+      >
+        <ListGroup>
+          {items.map((t, idx) => {
+            const st = TEAMUP_STATUS[t.status] ?? TEAMUP_STATUS.open;
+            const authorName = t.author?.full_name || 'Sinh viên';
+            return (
+              <ListGroup.Item
+                key={t.id}
+                className="ui-fade-up py-3"
+                style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
+              >
+                <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-1">
+                  <Link to={`/teamups/${t.id}`} className="fw-semibold text-reset text-decoration-none">
+                    {t.title}
+                  </Link>
+                  <Badge bg={st.bg} text={st.text}>
+                    {st.label}
+                  </Badge>
+                </div>
+                {t.description && (
+                  <p className="small text-body-secondary grp-desc-clamp mb-2">{t.description}</p>
+                )}
+                <div className="d-flex align-items-center flex-wrap gap-2 small text-body-secondary">
+                  <span>{authorName}</span>
+                  <span>·</span>
+                  <span>Cần {t.slots} bạn</span>
+                  {t.deadline && (
+                    <>
+                      <span>·</span>
+                      <span>Hạn {new Date(t.deadline).toLocaleDateString('vi-VN')}</span>
+                    </>
+                  )}
+                  {(t.roles_needed ?? []).map((role) => (
+                    <Badge key={role} bg="light" text="dark" className="border">
+                      {role}
+                    </Badge>
+                  ))}
+                </div>
+              </ListGroup.Item>
+            );
+          })}
+        </ListGroup>
+      </AsyncState>
+    </>
+  );
+}
+
+function GroupMembersTab({ group }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    api(`/groups/${group.id}/members`)
+      .then((res) => {
+        if (alive) setItems(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch((ex) => {
+        if (alive) setError(ex);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [group.id, reloadKey]);
+
+  return (
+    <AsyncState
+      loading={loading}
+      error={error}
+      empty={!loading && !error && items.length === 0}
+      onRetry={() => setReloadKey((k) => k + 1)}
+      errorTitle="Không tải được danh sách thành viên"
+      emptyTitle="Chưa có thành viên nào"
+      emptyMessage="Nhóm hiện chưa có thành viên được duyệt."
+    >
+      <ListGroup>
+        {items.map((m, idx) => {
+          const u = m.user;
+          const name = u?.full_name || 'Sinh viên';
+          const sub = memberSubtitle(u);
+          return (
+            <ListGroup.Item
+              key={m.user_id}
+              className="ui-fade-up py-3"
+              style={{ animationDelay: `${Math.min(idx, 12) * 30}ms` }}
+            >
+              <div className="d-flex align-items-center justify-content-between grp-member-row flex-wrap">
+                <Link
+                  to={`/u/${m.user_id}`}
+                  className="d-flex align-items-center gap-3 text-reset text-decoration-none flex-grow-1"
+                  style={{ minWidth: 0 }}
+                >
+                  <Avatar src={u?.avatar_url} name={name} size={44} decorative />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <span className="fw-semibold text-truncate">{name}</span>
+                      {m.role === 'manager' && (
+                        <Badge bg="primary-subtle" text="primary-emphasis">
+                          Quản lý nhóm
+                        </Badge>
+                      )}
+                    </div>
+                    {sub && <div className="small text-body-secondary text-truncate">{sub}</div>}
+                  </div>
+                </Link>
+                {m.joined_at && (
+                  <span className="small text-body-secondary flex-shrink-0">
+                    <time dateTime={m.joined_at} title={formatFullDateTime(m.joined_at)}>
+                      Tham gia {formatRelativeTime(m.joined_at)}
+                    </time>
+                  </span>
+                )}
+              </div>
+            </ListGroup.Item>
+          );
+        })}
+      </ListGroup>
+    </AsyncState>
+  );
+}
 
 export default function GroupDetail() {
-  return <PageStub title="Chi tiết nhóm" owner="Hướng" reqs="FR-GRP-04,05" />;
+  const { id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get('tab') ?? 'feed';
+  const activeTab = DETAIL_TABS.some((t) => t.key === rawTab) ? rawTab : 'feed';
+
+  const [group, setGroup] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
+  const showToast = useCallback((text, isError = false) => {
+    clearTimeout(toastTimerRef.current);
+    setToast({ id: Date.now(), text, error: isError });
+    toastTimerRef.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    api(`/groups/${id}`)
+      .then((res) => {
+        if (alive) setGroup(res);
+      })
+      .catch((ex) => {
+        if (alive) setError(ex);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id, reloadKey]);
+
+  function selectTab(key) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key === 'feed') next.delete('tab');
+      else next.set('tab', key);
+      return next;
+    });
+  }
+
+  async function handleJoin() {
+    if (!group) return;
+    setJoinBusy(true);
+    try {
+      const member = await api(`/groups/${group.id}/join`, { method: 'POST' });
+      setGroup((cur) =>
+        cur
+          ? {
+              ...cur,
+              my_status: member.status ?? 'pending',
+              my_role: member.role ?? 'member',
+            }
+          : cur,
+      );
+      showToast(`Đã gửi yêu cầu tham gia nhóm ${group.name}`);
+    } catch (ex) {
+      showToast(errorMessage(ex), true);
+    } finally {
+      setJoinBusy(false);
+    }
+  }
+
+  return (
+    <Container className="py-4">
+      <div className="mb-3">
+        <BackButton fallback="/groups">Danh sách nhóm</BackButton>
+      </div>
+
+      <AsyncState
+        loading={loading}
+        error={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+        errorTitle="Không tải được thông tin nhóm"
+      >
+        {group && (
+          <>
+            <Card body className="grp-hero-card mb-4">
+              <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+                <div style={{ minWidth: 0 }}>
+                  <div className="d-flex align-items-center gap-2 flex-wrap mb-2">
+                    <Badge
+                      bg={group.type === 'course' ? 'info-subtle' : 'secondary-subtle'}
+                      text={group.type === 'course' ? 'info-emphasis' : 'secondary-emphasis'}
+                    >
+                      {group.type === 'course' ? 'Nhóm học phần' : 'Nhóm ngành'}
+                    </Badge>
+                    {group.code && <Badge className="grp-code-badge">{group.code}</Badge>}
+                    {group.my_status === 'approved' && (
+                      <Badge bg="success-subtle" text="success-emphasis">
+                        {group.my_role === 'manager' ? 'Quản lý nhóm' : 'Đã tham gia'}
+                      </Badge>
+                    )}
+                    {group.my_status === 'pending' && (
+                      <Badge bg="warning-subtle" text="warning-emphasis">
+                        Chờ duyệt
+                      </Badge>
+                    )}
+                  </div>
+
+                  <h1 className="h4 mb-1 text-break">{group.name}</h1>
+                  {group.description && (
+                    <p className="text-body-secondary mb-2 text-break">{group.description}</p>
+                  )}
+                  <div className="small text-body-secondary">
+                    {group.member_count ?? 0} thành viên đã duyệt
+                  </div>
+                </div>
+
+                <div className="d-flex align-items-center flex-wrap gap-2 flex-shrink-0">
+                  {group.can_manage && (
+                    <Button as={Link} to={`/groups/${group.id}/requests`} variant="outline-primary" size="sm">
+                      Quản lý yêu cầu
+                      {group.pending_count > 0 && (
+                        <Badge bg="primary" pill className="ms-2">
+                          {group.pending_count}
+                        </Badge>
+                      )}
+                    </Button>
+                  )}
+
+                  {group.my_status !== 'approved' && (
+                    group.my_status === 'pending' ? (
+                      <Button variant="outline-warning" size="sm" disabled>
+                        Đang chờ duyệt
+                      </Button>
+                    ) : (
+                      <Button
+                        variant={group.my_status === 'rejected' ? 'outline-primary' : 'primary'}
+                        size="sm"
+                        disabled={joinBusy}
+                        aria-busy={joinBusy}
+                        onClick={handleJoin}
+                      >
+                        {joinBusy ? (
+                          <LoadingSpinner inline label="Đang gửi…" />
+                        ) : group.my_status === 'rejected' ? (
+                          'Gửi lại yêu cầu'
+                        ) : (
+                          'Xin vào nhóm'
+                        )}
+                      </Button>
+                    )
+                  )}
+                </div>
+              </div>
+            </Card>
+
+            {!group.can_access ? (
+              <Card body className="grp-hero-card text-center py-5">
+                <h2 className="h5 mb-2">Nội dung dành riêng cho thành viên nhóm</h2>
+                <p className="text-body-secondary mb-3 mx-auto" style={{ maxWidth: 480 }}>
+                  {group.my_status === 'pending'
+                    ? 'Yêu cầu tham gia của bạn đang chờ Quản lý nhóm hoặc Quản trị viên xét duyệt.'
+                    : 'Chỉ thành viên đã được duyệt mới xem và đăng bài trong bảng tin, tài liệu, team-up và danh sách thành viên của nhóm này.'}
+                </p>
+                {group.my_status !== 'pending' && (
+                  <div>
+                    <Button
+                      variant="primary"
+                      disabled={joinBusy}
+                      aria-busy={joinBusy}
+                      onClick={handleJoin}
+                    >
+                      {joinBusy ? (
+                        <LoadingSpinner inline label="Đang gửi…" />
+                      ) : group.my_status === 'rejected' ? (
+                        'Gửi lại yêu cầu tham gia'
+                      ) : (
+                        'Xin vào nhóm'
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            ) : (
+              <>
+                <div className="ui-tabs mb-4" role="tablist" aria-label="Nội dung trong nhóm">
+                  {DETAIL_TABS.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === t.key}
+                      className={`ui-tab${activeTab === t.key ? ' active' : ''}`}
+                      onClick={() => selectTab(t.key)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {activeTab === 'feed' && <GroupFeedTab group={group} onToast={showToast} />}
+                {activeTab === 'documents' && <GroupDocumentsTab group={group} />}
+                {activeTab === 'teamups' && <GroupTeamupsTab group={group} />}
+                {activeTab === 'members' && <GroupMembersTab group={group} />}
+              </>
+            )}
+          </>
+        )}
+      </AsyncState>
+
+      <div className="ui-toast-layer" role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.id} className={`ui-toast${toast.error ? ' ui-toast-error' : ''}`}>
+            <Icon name={toast.error ? 'alert' : 'check'} size={18} />
+            <span>{toast.text}</span>
+          </div>
+        )}
+      </div>
+    </Container>
+  );
 }

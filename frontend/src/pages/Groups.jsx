@@ -98,7 +98,8 @@ export default function Groups() {
     setError(null);
 
     const qs = new URLSearchParams();
-    if (!mine && type) qs.set('type', type);
+    if (mine) qs.set('mine', '1');
+    else if (type) qs.set('type', type);
     if (q) qs.set('q', q);
     const query = qs.toString();
 

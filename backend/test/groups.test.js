@@ -93,7 +93,9 @@ function fakeSupabase() {
 
   const from = (table) => {
     const filters = [];
-    let orderBy = null;
+    const orders = [];
+    let selectOpts = null;
+    let rangeBounds = null;
     let mode = 'select';
     let payload = null;
 
@@ -103,7 +105,7 @@ function fakeSupabase() {
       tables[table].filter((r) => filters.every((fn) => fn(r)));
 
     const execute = () => {
-      if (queryError) return { data: null, error: queryError };
+      if (queryError) return { data: null, count: null, error: queryError };
       if (mode === 'insert') {
         if (
           table === 'group_members' &&
@@ -130,14 +132,34 @@ function fakeSupabase() {
       }
 
       let rows = matchRows().map((r) => ({ ...r }));
-      if (orderBy) {
-        rows.sort((a, b) => String(a[orderBy] ?? '').localeCompare(String(b[orderBy] ?? ''), 'vi'));
+      if (orders.length > 0) {
+        rows.sort((a, b) => {
+          for (const { col, ascending } of orders) {
+            const cmp = String(a[col] ?? '').localeCompare(String(b[col] ?? ''), 'vi');
+            if (cmp !== 0) return ascending ? cmp : -cmp;
+          }
+          return 0;
+        });
       }
-      return { data: rows, error: null };
+      const total = rows.length;
+      const countVal = selectOpts?.count === 'exact' ? total : null;
+      if (selectOpts?.head) {
+        return { data: null, count: countVal, error: null };
+      }
+      if (rangeBounds) {
+        rows = rows.slice(rangeBounds[0], rangeBounds[1] + 1);
+      } else {
+        // Mô phỏng giới hạn 1000 dòng mặc định của PostgREST khi không truyền .range().
+        rows = rows.slice(0, 1000);
+      }
+      return { data: rows, count: countVal, error: null };
     };
 
     const q = {
-      select: () => q,
+      select: (_cols, opts) => {
+        selectOpts = opts ?? null;
+        return q;
+      },
       eq: (k, v) => {
         filters.push((r) => r[k] === v);
         return q;
@@ -147,8 +169,12 @@ function fakeSupabase() {
         filters.push((r) => vals.includes(r[k]));
         return q;
       },
-      order: (col) => {
-        orderBy = col;
+      order: (col, opts) => {
+        orders.push({ col, ascending: opts?.ascending !== false });
+        return q;
+      },
+      range: (fromIdx, toIdx) => {
+        rangeBounds = [fromIdx, toIdx];
         return q;
       },
       insert: (row) => {
@@ -306,6 +332,40 @@ test('GET /api/groups: xử lý tốt khi có hàng trăm nhóm (không gửi .i
   assert.equal(body.items.length, 153);
   const se347 = body.items.find((g) => g.code === 'SE347');
   assert.equal(se347.member_count, 1);
+});
+
+test('GET /api/groups: đếm chính xác member_count khi vượt quá giới hạn 1000 dòng của PostgREST', async () => {
+  for (let i = 0; i < 1055; i += 1) {
+    sb.tables.group_members.push({
+      group_id: i % 2 === 0 ? G_SE347 : G_IT001,
+      user_id: randomUUID(),
+      status: 'approved',
+      role: 'member',
+      joined_at: '2026-11-18T10:00:00.000Z',
+    });
+  }
+  const { status, body } = await reqJson('GET', '');
+  assert.equal(status, 200);
+  const byCode = Object.fromEntries(body.items.map((g) => [g.code, g]));
+  assert.equal(byCode.SE347.member_count, 1 + 528);
+  assert.equal(byCode.IT001.member_count, 1 + 527);
+});
+
+test('GET /api/groups: lọc ?mine=1 chỉ trả nhóm đã tham gia hoặc đang chờ duyệt', async () => {
+  const mineStudent = await reqJson('GET', '?mine=1');
+  assert.equal(mineStudent.status, 200);
+  assert.deepEqual(
+    mineStudent.body.items.map((g) => g.code),
+    ['IT001'],
+  );
+
+  currentActor = ACTORS.other;
+  const mineOther = await reqJson('GET', '?mine=true');
+  assert.equal(mineOther.status, 200);
+  assert.deepEqual(
+    mineOther.body.items.map((g) => g.code),
+    ['SE347'],
+  );
 });
 
 test('GET /api/groups: từ chối type không hợp lệ (400)', async () => {

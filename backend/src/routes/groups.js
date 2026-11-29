@@ -12,7 +12,6 @@ import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { forbidden, HttpError, notFound } from '../lib/errors.js';
 import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
-import { signAvatars } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { stub } from './_stub.js';
 
@@ -28,6 +27,7 @@ const memberParams = z.object({
 const listQuerySchema = z.object({
   type: z.enum(['course', 'major'], { message: 'Loại nhóm không hợp lệ' }).optional(),
   q: z.string().trim().max(200, 'Từ khóa tối đa 200 ký tự').optional(),
+  mine: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
 const requestsQuerySchema = z.object({
@@ -78,6 +78,34 @@ async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
   return group;
 }
 
+/** Đếm thành viên đã duyệt theo từng nhóm bằng phân trang `.range()` để tránh giới hạn 1000 dòng của PostgREST. */
+async function loadApprovedMemberCounts(sb, groupIds) {
+  const PAGE_SIZE = 1000;
+  const counts = new Map();
+  if (groupIds && groupIds.length === 0) return counts;
+
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    let query = sb
+      .from('group_members')
+      .select('group_id')
+      .eq('status', 'approved');
+    if (groupIds && groupIds.length <= 50) {
+      query = query.in('group_id', groupIds);
+    }
+    const { data, error } = await query
+      .order('group_id')
+      .order('user_id')
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    for (const row of rows) {
+      counts.set(row.group_id, (counts.get(row.group_id) ?? 0) + 1);
+    }
+    if (rows.length < PAGE_SIZE) break;
+  }
+  return counts;
+}
+
 /**
  * @param {object} [deps] thay thế khi test (Supabase giả).
  * @param {() => any} [deps.db] trả về client Supabase service_role.
@@ -85,11 +113,12 @@ async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
 export function createGroupsRouter({ db = supabaseAdmin } = {}) {
   const r = Router();
 
-  // FR-GRP-01: Danh sách nhóm (lọc theo loại: course/major, tìm kiếm theo tên/mã/mô tả).
+  // FR-GRP-01: Danh sách nhóm (lọc theo loại: course/major, mine=1, tìm kiếm theo tên/mã/mô tả).
   r.get('/', validate({ query: listQuerySchema }), async (req, res, next) => {
     try {
       const sb = db();
       const type = req.query.type;
+      const mineOnly = req.query.mine === '1' || req.query.mine === 'true';
       const keyword = foldVi(typeof req.query.q === 'string' ? req.query.q.trim() : '');
 
       let query = sb.from('groups').select('id, type, name, code, description, created_at');
@@ -97,35 +126,37 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
       const { data: groups, error } = await query.order('name');
       if (error) throw error;
 
-      const filtered = keyword
-        ? (groups ?? []).filter(
-            (g) =>
-              foldVi(g.name).includes(keyword) ||
-              foldVi(g.code).includes(keyword) ||
-              foldVi(g.description).includes(keyword),
-          )
-        : (groups ?? []);
-
       const { data: memberships, error: mErr } = await sb
         .from('group_members')
         .select('group_id, status, role, joined_at')
         .eq('user_id', req.user.id);
       if (mErr) throw mErr;
 
-      const memberCounts = new Map();
-      if (filtered.length > 0) {
-        // Không truyền .in('group_id', filteredIds) vì danh sách >600 môn UIT sẽ vượt giới hạn độ dài URL của PostgREST.
-        const { data: approvedRows, error: cErr } = await sb
-          .from('group_members')
-          .select('group_id')
-          .eq('status', 'approved');
-        if (cErr) throw cErr;
-        for (const row of approvedRows ?? []) {
-          memberCounts.set(row.group_id, (memberCounts.get(row.group_id) ?? 0) + 1);
-        }
-      }
-
       const byGroup = new Map((memberships ?? []).map((m) => [m.group_id, m]));
+      const filtered = (groups ?? []).filter((g) => {
+        if (
+          keyword &&
+          !foldVi(g.name).includes(keyword) &&
+          !foldVi(g.code).includes(keyword) &&
+          !foldVi(g.description).includes(keyword)
+        ) {
+          return false;
+        }
+        if (mineOnly) {
+          const st = byGroup.get(g.id)?.status;
+          return st === 'approved' || st === 'pending';
+        }
+        return true;
+      });
+
+      const memberCounts =
+        filtered.length > 0
+          ? await loadApprovedMemberCounts(
+              sb,
+              filtered.map((g) => g.id),
+            )
+          : new Map();
+
       const items = filtered.map((g) => {
         const m = byGroup.get(g.id);
         return {
@@ -157,7 +188,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
           .maybeSingle(),
         sb
           .from('group_members')
-          .select('user_id')
+          .select('*', { count: 'exact', head: true })
           .eq('group_id', req.params.id)
           .eq('status', 'approved'),
       ]);
@@ -169,7 +200,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
       const canManage = canManageGroup(req.profile, member);
       const payload = {
         ...group,
-        member_count: (approvedRes.data ?? []).length,
+        member_count: approvedRes.count ?? 0,
         my_status: member?.status ?? null,
         my_role: member?.role ?? null,
         can_access: canAccess,
@@ -177,13 +208,13 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
       };
 
       if (canManage) {
-        const { data: pendingRows, error: pErr } = await sb
+        const { count: pendingCount, error: pErr } = await sb
           .from('group_members')
-          .select('user_id')
+          .select('*', { count: 'exact', head: true })
           .eq('group_id', req.params.id)
           .eq('status', 'pending');
         if (pErr) throw pErr;
-        payload.pending_count = (pendingRows ?? []).length;
+        payload.pending_count = pendingCount ?? 0;
       }
 
       res.json(payload);

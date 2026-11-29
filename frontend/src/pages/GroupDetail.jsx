@@ -17,6 +17,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import usePagedList from '../hooks/usePagedList.js';
 import { api } from '../lib/api.js';
 import { errorMessage } from '../lib/errors.js';
+import { statusMeta, typeMeta } from '../lib/groupStatus.js';
+import GroupIcon, { IconLabel } from '../components/GroupIcon.jsx';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import '../styles/groups.css';
 import '../styles/library.css';
@@ -26,16 +28,16 @@ const TOAST_MS = 2800;
 const FEED_LIMIT = 10;
 
 const DETAIL_TABS = [
-  { key: 'feed', label: 'Bảng tin' },
-  { key: 'documents', label: 'Tài liệu' },
-  { key: 'teamups', label: 'Team-up' },
-  { key: 'members', label: 'Thành viên' },
+  { key: 'feed', label: 'Bảng tin', icon: 'newspaper' },
+  { key: 'documents', label: 'Tài liệu', icon: 'file' },
+  { key: 'teamups', label: 'Team-up', icon: 'puzzle' },
+  { key: 'members', label: 'Thành viên', icon: 'members' },
 ];
 
 const TEAMUP_STATUS = {
-  open: { label: 'Đang mở', bg: 'success-subtle', text: 'success-emphasis' },
-  filled: { label: 'Đã đủ', bg: 'warning-subtle', text: 'warning-emphasis' },
-  closed: { label: 'Đã đóng', bg: 'secondary-subtle', text: 'secondary-emphasis' },
+  open: { label: 'Đang mở', icon: 'check', bg: 'success-subtle', text: 'success-emphasis' },
+  filled: { label: 'Đã đủ', icon: 'members', bg: 'warning-subtle', text: 'warning-emphasis' },
+  closed: { label: 'Đã đóng', icon: 'lock', bg: 'secondary-subtle', text: 'secondary-emphasis' },
 };
 
 function memberSubtitle(u) {
@@ -297,7 +299,7 @@ function GroupTeamupsTab({ group }) {
                     {t.title}
                   </Link>
                   <Badge bg={st.bg} text={st.text}>
-                    {st.label}
+                    <IconLabel name={st.icon}>{st.label}</IconLabel>
                   </Badge>
                 </div>
                 {t.description && (
@@ -306,11 +308,20 @@ function GroupTeamupsTab({ group }) {
                 <div className="d-flex align-items-center flex-wrap gap-2 small text-body-secondary">
                   <span>{authorName}</span>
                   <span>·</span>
-                  <span>Cần {t.slots} bạn</span>
+                  <span className="d-inline-flex align-items-center gap-1">
+                    <GroupIcon name="members" size={14} />
+                    <span>
+                      {t.slots}
+                      <span className="visually-hidden"> bạn cần tìm</span>
+                    </span>
+                  </span>
                   {t.deadline && (
                     <>
-                      <span>·</span>
-                      <span>Hạn {new Date(t.deadline).toLocaleDateString('vi-VN')}</span>
+                      <span aria-hidden="true">·</span>
+                      <IconLabel name="calendar">
+                        <span className="visually-hidden">Hạn </span>
+                        {new Date(t.deadline).toLocaleDateString('vi-VN')}
+                      </IconLabel>
                     </>
                   )}
                   {(t.roles_needed ?? []).map((role) => (
@@ -386,7 +397,7 @@ function GroupMembersTab({ group }) {
                       <span className="fw-semibold text-truncate">{name}</span>
                       {m.role === 'manager' && (
                         <Badge bg="primary-subtle" text="primary-emphasis">
-                          Quản lý nhóm
+                          Quản lý
                         </Badge>
                       )}
                     </div>
@@ -517,6 +528,8 @@ export default function GroupDetail() {
     }
   }
 
+  const myStatus = statusMeta(group);
+  const tp = typeMeta(group?.type);
   const isSoleManager =
     group?.my_status === 'approved' &&
     group?.my_role === 'manager' &&
@@ -541,21 +554,13 @@ export default function GroupDetail() {
               <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
                 <div style={{ minWidth: 0 }}>
                   <div className="d-flex align-items-center gap-2 flex-wrap mb-2">
-                    <Badge
-                      bg={group.type === 'course' ? 'info-subtle' : 'secondary-subtle'}
-                      text={group.type === 'course' ? 'info-emphasis' : 'secondary-emphasis'}
-                    >
-                      {group.type === 'course' ? 'Nhóm học phần' : 'Nhóm ngành'}
+                    <Badge bg={tp.bg} text={tp.text}>
+                      <IconLabel name={tp.icon}>{tp.label}</IconLabel>
                     </Badge>
                     {group.code && <Badge className="grp-code-badge">{group.code}</Badge>}
-                    {group.my_status === 'approved' && (
-                      <Badge bg="success-subtle" text="success-emphasis">
-                        {group.my_role === 'manager' ? 'Quản lý nhóm' : 'Đã tham gia'}
-                      </Badge>
-                    )}
-                    {group.my_status === 'pending' && (
-                      <Badge bg="warning-subtle" text="warning-emphasis">
-                        Chờ duyệt
+                    {myStatus && (
+                      <Badge bg={myStatus.bg} text={myStatus.text}>
+                        <IconLabel name={myStatus.icon}>{myStatus.label}</IconLabel>
                       </Badge>
                     )}
                   </div>
@@ -564,20 +569,24 @@ export default function GroupDetail() {
                   {group.description && (
                     <p className="text-body-secondary mb-2 text-break">{group.description}</p>
                   )}
-                  <div className="small text-body-secondary">
-                    {group.member_count ?? 0} thành viên đã duyệt
+                  <div className="small text-body-secondary d-inline-flex align-items-center gap-1" title="Thành viên đã được duyệt">
+                    <GroupIcon name="members" size={16} />
+                    {group.member_count ?? 0}
+                    <span className="visually-hidden"> thành viên</span>
                   </div>
                 </div>
 
                 <div className="d-flex align-items-center flex-wrap gap-2 flex-shrink-0">
                   {group.can_manage && (
                     <Button as={Link} to={`/groups/${group.id}/requests`} variant="outline-primary" size="sm">
-                      Quản lý yêu cầu
-                      {group.pending_count > 0 && (
-                        <Badge bg="primary" pill className="ms-2">
-                          {group.pending_count}
-                        </Badge>
-                      )}
+                      <IconLabel name="inbox">
+                        Yêu cầu
+                        {group.pending_count > 0 && (
+                          <Badge bg="primary" pill className="ms-1">
+                            {group.pending_count}
+                          </Badge>
+                        )}
+                      </IconLabel>
                     </Button>
                   )}
 
@@ -588,7 +597,7 @@ export default function GroupDetail() {
                       disabled={leaveBusy}
                       onClick={() => setShowLeaveModal(true)}
                     >
-                      Rời nhóm
+                      <IconLabel name="logOut">Rời nhóm</IconLabel>
                     </Button>
                   ) : group.my_status === 'pending' ? (
                     <Button
@@ -596,9 +605,14 @@ export default function GroupDetail() {
                       size="sm"
                       disabled={leaveBusy}
                       aria-busy={leaveBusy}
+                      aria-label="Hủy yêu cầu tham gia"
                       onClick={() => handleLeaveOrCancel(true)}
                     >
-                      {leaveBusy ? <LoadingSpinner inline label="Đang hủy…" /> : 'Hủy yêu cầu'}
+                      {leaveBusy ? (
+                        <LoadingSpinner inline label="Đang hủy…" />
+                      ) : (
+                        <IconLabel name="x">Hủy</IconLabel>
+                      )}
                     </Button>
                   ) : (
                     <Button
@@ -611,9 +625,9 @@ export default function GroupDetail() {
                       {joinBusy ? (
                         <LoadingSpinner inline label="Đang gửi…" />
                       ) : group.my_status === 'rejected' ? (
-                        'Gửi lại yêu cầu'
+                        <IconLabel name="userPlus">Gửi lại</IconLabel>
                       ) : (
-                        'Xin vào nhóm'
+                        <IconLabel name="userPlus">Tham gia</IconLabel>
                       )}
                     </Button>
                   )}
@@ -627,7 +641,9 @@ export default function GroupDetail() {
                 <p className="text-body-secondary mb-3 mx-auto" style={{ maxWidth: 480 }}>
                   {group.my_status === 'pending'
                     ? 'Yêu cầu tham gia của bạn đang chờ Quản lý nhóm hoặc Quản trị viên xét duyệt.'
-                    : 'Chỉ thành viên đã được duyệt mới xem và đăng bài trong bảng tin, tài liệu, team-up và danh sách thành viên của nhóm này.'}
+                    : group.my_status === 'rejected'
+                      ? 'Yêu cầu tham gia trước đó của bạn chưa được chấp nhận. Bạn có thể gửi lại yêu cầu nếu muốn thử lại.'
+                      : 'Chỉ thành viên đã được duyệt mới xem và đăng bài trong bảng tin, tài liệu, team-up và danh sách thành viên của nhóm này.'}
                 </p>
                 {group.my_status !== 'pending' && (
                   <div>
@@ -660,7 +676,9 @@ export default function GroupDetail() {
                       className={`ui-tab${activeTab === t.key ? ' active' : ''}`}
                       onClick={() => selectTab(t.key)}
                     >
-                      {t.label}
+                      <IconLabel name={t.icon} size={16} className="gap-2">
+                        {t.label}
+                      </IconLabel>
                     </button>
                   ))}
                 </div>

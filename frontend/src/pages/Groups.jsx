@@ -8,38 +8,24 @@ import LoadMore from '../components/LoadMore.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import { api } from '../lib/api.js';
 import { errorMessage } from '../lib/errors.js';
+import GroupIcon, { IconLabel } from '../components/GroupIcon.jsx';
+import { statusMeta, typeMeta } from '../lib/groupStatus.js';
 import '../styles/groups.css';
 
 const TOAST_MS = 2800;
 const PAGE_SIZE = 24;
 
 const TABS = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'mine', label: 'Nhóm của tôi' },
-  { key: 'course', label: 'Học phần' },
-  { key: 'major', label: 'Ngành' },
+  { key: 'all', label: 'Tất cả', icon: 'list' },
+  { key: 'mine', label: 'Của tôi', icon: 'user' },
+  { key: 'course', label: 'Học phần', icon: 'course' },
+  { key: 'major', label: 'Ngành', icon: 'major' },
 ];
 
 function activeTabKey(type, mine) {
   if (mine) return 'mine';
   if (type === 'course' || type === 'major') return type;
   return 'all';
-}
-
-function statusMeta(group) {
-  if (group.my_status === 'approved') {
-    if (group.my_role === 'manager') {
-      return { label: 'Quản lý', bg: 'primary-subtle', text: 'primary-emphasis' };
-    }
-    return { label: 'Đã tham gia', bg: 'success-subtle', text: 'success-emphasis' };
-  }
-  if (group.my_status === 'pending') {
-    return { label: 'Chờ duyệt', bg: 'warning-subtle', text: 'warning-emphasis' };
-  }
-  if (group.my_status === 'rejected') {
-    return { label: 'Bị từ chối', bg: 'danger-subtle', text: 'danger-emphasis' };
-  }
-  return null;
 }
 
 export default function Groups() {
@@ -216,11 +202,9 @@ export default function Groups() {
         <div>
           <h1 className="h4 mb-1 d-flex align-items-center gap-2">
             <Icon name="groups" size={22} className="text-primary" />
-            <span>Nhóm học phần &amp; ngành</span>
+            <span>Nhóm</span>
           </h1>
-          <p className="text-body-secondary small mb-0">
-            Tham gia nhóm lớp học phần hoặc ngành để thảo luận, chia sẻ tài liệu và tìm đồng đội.
-          </p>
+          <p className="text-body-secondary small mb-0">Thảo luận, chia sẻ tài liệu, tìm đồng đội.</p>
         </div>
       </div>
 
@@ -235,7 +219,9 @@ export default function Groups() {
               className={`ui-tab${currentTab === t.key ? ' active' : ''}`}
               onClick={() => selectTab(t.key)}
             >
-              {t.label}
+              <IconLabel name={t.icon} size={16} className="gap-2">
+                {t.label}
+              </IconLabel>
             </button>
           ))}
         </div>
@@ -244,13 +230,14 @@ export default function Groups() {
           <Form.Label htmlFor="groups-search" className="visually-hidden">
             Tìm kiếm nhóm theo tên hoặc mã
           </Form.Label>
+          <Icon name="search" size={16} className="grp-search-icon" />
           <Form.Control
             id="groups-search"
             ref={searchInputRef}
             type="search"
             value={draftQ}
             onChange={(e) => setDraftQ(e.target.value)}
-            placeholder="Tìm theo tên, mã môn (không cần dấu)…"
+            placeholder="Tìm tên hoặc mã môn…"
             maxLength={200}
           />
           {draftQ && (
@@ -295,6 +282,7 @@ export default function Groups() {
         <Row xs={1} md={2} lg={3} className="g-3">
           {pagedItems.map((g, idx) => {
             const st = statusMeta(g);
+            const tp = typeMeta(g.type);
             const isBusy = busyGroupId === g.id;
             const delay = `${Math.min(idx % PAGE_SIZE, 12) * 35}ms`;
             return (
@@ -303,17 +291,14 @@ export default function Groups() {
                   <Card.Body className="d-flex flex-column">
                     <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
                       <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <Badge
-                          bg={g.type === 'course' ? 'info-subtle' : 'secondary-subtle'}
-                          text={g.type === 'course' ? 'info-emphasis' : 'secondary-emphasis'}
-                        >
-                          {g.type === 'course' ? 'Học phần' : 'Ngành'}
+                        <Badge bg={tp.bg} text={tp.text}>
+                          <IconLabel name={tp.icon}>{tp.label}</IconLabel>
                         </Badge>
                         {g.code && <Badge className="grp-code-badge">{g.code}</Badge>}
                       </div>
                       {st && (
                         <Badge bg={st.bg} text={st.text}>
-                          {st.label}
+                          <IconLabel name={st.icon}>{st.label}</IconLabel>
                         </Badge>
                       )}
                     </div>
@@ -329,8 +314,13 @@ export default function Groups() {
                     </p>
 
                     <div className="mt-auto pt-2 border-top d-flex align-items-center justify-content-between gap-2 flex-wrap position-relative" style={{ zIndex: 2 }}>
-                      <span className="small text-body-secondary">
-                        {g.member_count ?? 0} thành viên
+                      <span
+                        className="small text-body-secondary d-inline-flex align-items-center gap-1"
+                        title={`${g.member_count ?? 0} thành viên`}
+                      >
+                        <GroupIcon name="members" size={16} />
+                        <span aria-hidden="true">{g.member_count ?? 0}</span>
+                        <span className="visually-hidden">{g.member_count ?? 0} thành viên</span>
                       </span>
 
                       <div className="d-flex align-items-center gap-2">
@@ -341,12 +331,12 @@ export default function Groups() {
                             size="sm"
                             variant="outline-secondary"
                           >
-                            Yêu cầu
+                            <IconLabel name="inbox">Yêu cầu</IconLabel>
                           </Button>
                         )}
                         {g.my_status === 'approved' ? (
                           <Button as={Link} to={`/groups/${g.id}`} size="sm" variant="outline-primary">
-                            Vào nhóm
+                            <IconLabel name="arrowRight">Vào nhóm</IconLabel>
                           </Button>
                         ) : g.my_status === 'pending' ? (
                           <Button
@@ -354,9 +344,10 @@ export default function Groups() {
                             variant="outline-secondary"
                             disabled={isBusy}
                             aria-busy={isBusy}
+                            aria-label="Hủy yêu cầu tham gia"
                             onClick={() => handleCancelJoin(g)}
                           >
-                            {isBusy ? <LoadingSpinner inline label="Đang hủy…" /> : 'Hủy yêu cầu'}
+                            {isBusy ? <LoadingSpinner inline label="Đang hủy…" /> : <IconLabel name="x">Hủy</IconLabel>}
                           </Button>
                         ) : (
                           <Button
@@ -369,9 +360,9 @@ export default function Groups() {
                             {isBusy ? (
                               <LoadingSpinner inline label="Đang gửi…" />
                             ) : g.my_status === 'rejected' ? (
-                              'Gửi lại yêu cầu'
+                              <IconLabel name="userPlus">Gửi lại</IconLabel>
                             ) : (
-                              'Xin vào nhóm'
+                              <IconLabel name="userPlus">Tham gia</IconLabel>
                             )}
                           </Button>
                         )}

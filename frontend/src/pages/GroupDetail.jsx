@@ -2,7 +2,7 @@
 // (FR-GRP-04, FR-GRP-05) – phụ trách: Quốc Hướng (thqhuong).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Badge, Button, Card, Col, Container, ListGroup, Row } from 'react-bootstrap';
+import { Badge, Button, Card, Col, Container, ListGroup, Modal, Row } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
 import Avatar from '../components/Avatar.jsx';
 import BackButton from '../components/BackButton.jsx';
@@ -13,6 +13,7 @@ import LoadMore from '../components/LoadMore.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import PostCard from '../components/PostCard.jsx';
 import PostComposer from '../components/PostComposer.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import usePagedList from '../hooks/usePagedList.js';
 import { api } from '../lib/api.js';
 import { errorMessage } from '../lib/errors.js';
@@ -410,6 +411,7 @@ function GroupMembersTab({ group }) {
 
 export default function GroupDetail() {
   const { id } = useParams();
+  const { profile } = useAuth();
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab') ?? 'feed';
   const activeTab = DETAIL_TABS.some((t) => t.key === rawTab) ? rawTab : 'feed';
@@ -419,6 +421,8 @@ export default function GroupDetail() {
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [joinBusy, setJoinBusy] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
   const toastTimerRef = useRef(null);
@@ -481,6 +485,38 @@ export default function GroupDetail() {
     }
   }
 
+  async function handleLeaveOrCancel(isCancel = false) {
+    if (!group) return;
+    setLeaveBusy(true);
+    try {
+      await api(`/groups/${group.id}/leave`, { method: 'DELETE' });
+      const isAdminUser = profile?.role === 'admin';
+      setGroup((cur) => {
+        if (!cur) return cur;
+        const wasApproved = cur.my_status === 'approved';
+        return {
+          ...cur,
+          member_count: wasApproved ? Math.max(0, (cur.member_count ?? 1) - 1) : cur.member_count,
+          my_status: null,
+          my_role: null,
+          can_access: isAdminUser,
+          can_manage: isAdminUser,
+          ...(isAdminUser ? {} : { pending_count: undefined }),
+        };
+      });
+      setShowLeaveModal(false);
+      showToast(
+        isCancel
+          ? `Đã hủy yêu cầu tham gia nhóm ${group.name}`
+          : `Đã rời khỏi nhóm ${group.name}`,
+      );
+    } catch (ex) {
+      showToast(errorMessage(ex), true);
+    } finally {
+      setLeaveBusy(false);
+    }
+  }
+
   return (
     <Container className="py-4">
       <div className="mb-3">
@@ -539,28 +575,41 @@ export default function GroupDetail() {
                     </Button>
                   )}
 
-                  {group.my_status !== 'approved' && (
-                    group.my_status === 'pending' ? (
-                      <Button variant="outline-warning" size="sm" disabled>
-                        Đang chờ duyệt
-                      </Button>
-                    ) : (
-                      <Button
-                        variant={group.my_status === 'rejected' ? 'outline-primary' : 'primary'}
-                        size="sm"
-                        disabled={joinBusy}
-                        aria-busy={joinBusy}
-                        onClick={handleJoin}
-                      >
-                        {joinBusy ? (
-                          <LoadingSpinner inline label="Đang gửi…" />
-                        ) : group.my_status === 'rejected' ? (
-                          'Gửi lại yêu cầu'
-                        ) : (
-                          'Xin vào nhóm'
-                        )}
-                      </Button>
-                    )
+                  {group.my_status === 'approved' ? (
+                    <Button
+                      variant="outline-danger"
+                      size="sm"
+                      disabled={leaveBusy}
+                      onClick={() => setShowLeaveModal(true)}
+                    >
+                      Rời nhóm
+                    </Button>
+                  ) : group.my_status === 'pending' ? (
+                    <Button
+                      variant="outline-secondary"
+                      size="sm"
+                      disabled={leaveBusy}
+                      aria-busy={leaveBusy}
+                      onClick={() => handleLeaveOrCancel(true)}
+                    >
+                      {leaveBusy ? <LoadingSpinner inline label="Đang hủy…" /> : 'Hủy yêu cầu'}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant={group.my_status === 'rejected' ? 'outline-primary' : 'primary'}
+                      size="sm"
+                      disabled={joinBusy}
+                      aria-busy={joinBusy}
+                      onClick={handleJoin}
+                    >
+                      {joinBusy ? (
+                        <LoadingSpinner inline label="Đang gửi…" />
+                      ) : group.my_status === 'rejected' ? (
+                        'Gửi lại yêu cầu'
+                      ) : (
+                        'Xin vào nhóm'
+                      )}
+                    </Button>
                   )}
                 </div>
               </div>
@@ -619,6 +668,36 @@ export default function GroupDetail() {
           </>
         )}
       </AsyncState>
+
+      <Modal show={showLeaveModal} onHide={() => !leaveBusy && setShowLeaveModal(false)} centered>
+        <Modal.Header closeButton={!leaveBusy}>
+          <Modal.Title className="h6 mb-0">Rời khỏi nhóm?</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-0">
+            Bạn có chắc muốn rời khỏi nhóm <strong>{group?.name}</strong>? Sau khi rời nhóm, bạn sẽ không xem được bảng tin và các nội dung riêng tư của nhóm cho tới khi được duyệt lại.
+          </p>
+          {group?.my_role === 'manager' && (
+            <p className="small text-danger mt-2 mb-0">
+              Lưu ý: Bạn đang là Quản lý nhóm này. Nếu rời nhóm, bạn cũng sẽ mất quyền quản lý nhóm.
+            </p>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" size="sm" disabled={leaveBusy} onClick={() => setShowLeaveModal(false)}>
+            Ở lại
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={leaveBusy}
+            aria-busy={leaveBusy}
+            onClick={() => handleLeaveOrCancel(false)}
+          >
+            {leaveBusy ? <LoadingSpinner inline label="Đang rời…" /> : 'Xác nhận rời nhóm'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       <div className="ui-toast-layer" role="status" aria-live="polite">
         {toast && (

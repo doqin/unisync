@@ -177,6 +177,17 @@ function fakeSupabase() {
         return { data: updated.map((r) => ({ ...r })), error: null };
       }
 
+      if (mode === 'delete') {
+        const keep = [];
+        const deleted = [];
+        for (const r of tables[table]) {
+          if (filters.every((fn) => fn(r))) deleted.push({ ...r });
+          else keep.push(r);
+        }
+        tables[table] = keep;
+        return { data: deleted, error: null };
+      }
+
       let rows = matchRows().map((r) => ({ ...r }));
       if (orders.length > 0) {
         rows.sort((a, b) => {
@@ -251,6 +262,10 @@ function fakeSupabase() {
       update: (patch) => {
         mode = 'update';
         payload = patch;
+        return q;
+      },
+      delete: () => {
+        mode = 'delete';
         return q;
       },
       maybeSingle: async () => {
@@ -744,9 +759,26 @@ test('GET /api/groups/:id/teamups: thành viên đã duyệt & Admin xem đượ
   assert.equal((await reqJson('GET', `/${G_SE347}/teamups`)).status, 200);
 });
 
-// ───── Fallback cho phần còn lại (FR-GRP-06) ─────
+// ───── FR-GRP-06: Rời nhóm & hủy yêu cầu tham gia ─────
 
-test('các đường dẫn chưa cài đặt của module nhóm trả 501', async () => {
+test('DELETE /api/groups/:id/leave: thành viên đã duyệt rời nhóm (204), mất quyền xem bài và gọi lại bị 404', async () => {
+  const left = await reqJson('DELETE', `/${G_IT001}/leave`);
+  assert.equal(left.status, 204);
+
+  assert.equal((await reqJson('GET', `/${G_IT001}/posts`)).status, 403);
+  assert.equal((await reqJson('DELETE', `/${G_IT001}/leave`)).status, 404);
+});
+
+test('DELETE /api/groups/:id/membership: hủy yêu cầu đang pending (204), bị rejected trả 400, nhóm không có trả 404', async () => {
+  currentActor = ACTORS.other; // pending ở G_SE347
+  assert.equal((await reqJson('DELETE', `/${G_SE347}/membership`)).status, 204);
+
+  currentActor = ACTORS.student; // rejected ở G_MAJ_SE
+  assert.equal((await reqJson('DELETE', `/${G_MAJ_SE}/leave`)).status, 400);
+  assert.equal((await reqJson('DELETE', `/${randomUUID()}/leave`)).status, 404);
+});
+
+test('đường dẫn không tồn tại dưới /api/groups không còn trả 501', async () => {
   const { status } = await reqJson('GET', `/${G_SE347}/unknown-route`);
-  assert.equal(status, 501);
+  assert.equal(status, 404);
 });

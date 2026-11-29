@@ -176,6 +176,23 @@ export default function Groups() {
     setVisibleCount(PAGE_SIZE);
   }, [type, mine, q]);
 
+  async function handleCancelJoin(group) {
+    setBusyGroupId(group.id);
+    try {
+      await api(`/groups/${group.id}/leave`, { method: 'DELETE' });
+      setItems((cur) =>
+        cur.map((item) =>
+          item.id === group.id ? { ...item, my_status: null, my_role: null } : item,
+        ),
+      );
+      showToast(`Đã hủy yêu cầu tham gia nhóm ${group.name}`);
+    } catch (ex) {
+      showToast(errorMessage(ex), true);
+    } finally {
+      setBusyGroupId(null);
+    }
+  }
+
   const visibleItems = mine
     ? items.filter((g) => g.my_status === 'approved' || g.my_status === 'pending')
     : items;
@@ -332,8 +349,14 @@ export default function Groups() {
                             Vào nhóm
                           </Button>
                         ) : g.my_status === 'pending' ? (
-                          <Button size="sm" variant="outline-warning" disabled>
-                            Đang chờ duyệt
+                          <Button
+                            size="sm"
+                            variant="outline-secondary"
+                            disabled={isBusy}
+                            aria-busy={isBusy}
+                            onClick={() => handleCancelJoin(g)}
+                          >
+                            {isBusy ? <LoadingSpinner inline label="Đang hủy…" /> : 'Hủy yêu cầu'}
                           </Button>
                         ) : (
                           <Button

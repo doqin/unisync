@@ -93,14 +93,19 @@ function fakeSupabase() {
 
   const from = (table) => {
     const filters = [];
-    let orderBy = null;
+    const orders = [];
+    let selectOpts = null;
+    let rangeBounds = null;
     let mode = 'select';
     let payload = null;
+
+    let queryError = null;
 
     const matchRows = () =>
       tables[table].filter((r) => filters.every((fn) => fn(r)));
 
     const execute = () => {
+      if (queryError) return { data: null, count: null, error: queryError };
       if (mode === 'insert') {
         if (
           table === 'group_members' &&
@@ -127,24 +132,49 @@ function fakeSupabase() {
       }
 
       let rows = matchRows().map((r) => ({ ...r }));
-      if (orderBy) {
-        rows.sort((a, b) => String(a[orderBy] ?? '').localeCompare(String(b[orderBy] ?? ''), 'vi'));
+      if (orders.length > 0) {
+        rows.sort((a, b) => {
+          for (const { col, ascending } of orders) {
+            const cmp = String(a[col] ?? '').localeCompare(String(b[col] ?? ''), 'vi');
+            if (cmp !== 0) return ascending ? cmp : -cmp;
+          }
+          return 0;
+        });
       }
-      return { data: rows, error: null };
+      const total = rows.length;
+      const countVal = selectOpts?.count === 'exact' ? total : null;
+      if (selectOpts?.head) {
+        return { data: null, count: countVal, error: null };
+      }
+      if (rangeBounds) {
+        rows = rows.slice(rangeBounds[0], rangeBounds[1] + 1);
+      } else {
+        // Mô phỏng giới hạn 1000 dòng mặc định của PostgREST khi không truyền .range().
+        rows = rows.slice(0, 1000);
+      }
+      return { data: rows, count: countVal, error: null };
     };
 
     const q = {
-      select: () => q,
+      select: (_cols, opts) => {
+        selectOpts = opts ?? null;
+        return q;
+      },
       eq: (k, v) => {
         filters.push((r) => r[k] === v);
         return q;
       },
       in: (k, vals) => {
+        if (vals.length > 100) queryError = { message: 'Bad Request' };
         filters.push((r) => vals.includes(r[k]));
         return q;
       },
-      order: (col) => {
-        orderBy = col;
+      order: (col, opts) => {
+        orders.push({ col, ascending: opts?.ascending !== false });
+        return q;
+      },
+      range: (fromIdx, toIdx) => {
+        rangeBounds = [fromIdx, toIdx];
         return q;
       },
       insert: (row) => {
@@ -172,7 +202,16 @@ function fakeSupabase() {
     return q;
   };
 
-  return { tables, from };
+  const storage = {
+    from: () => ({
+      createSignedUrls: async (paths) => ({
+        data: paths.map((p) => ({ path: p, signedUrl: `https://sb.test/sign/${p}` })),
+        error: null,
+      }),
+    }),
+  };
+
+  return { tables, from, storage };
 }
 
 let sb, server, base, currentActor;
@@ -231,9 +270,20 @@ test('GET /api/groups: trả danh sách nhóm sắp xếp theo tên kèm my_stat
   const byCode = Object.fromEntries(body.items.map((g) => [g.code, g]));
   assert.equal(byCode.SE347.my_status, null);
   assert.equal(byCode.SE347.my_role, null);
+  assert.equal(byCode.SE347.member_count, 1);
+  assert.equal(byCode.SE347.can_manage, false);
   assert.equal(byCode.IT001.my_status, 'approved');
   assert.equal(byCode.IT001.my_role, 'member');
+  assert.equal(byCode.IT001.member_count, 1);
+  assert.equal(byCode.IT001.can_manage, false);
   assert.equal(byCode['MAJ-SE'].my_status, 'rejected');
+  assert.equal(byCode['MAJ-SE'].member_count, 0);
+
+  currentActor = ACTORS.manager;
+  const mgrRes = await reqJson('GET', '');
+  const mgrByCode = Object.fromEntries(mgrRes.body.items.map((g) => [g.code, g]));
+  assert.equal(mgrByCode.SE347.can_manage, true);
+  assert.equal(mgrByCode.IT001.can_manage, false);
 });
 
 test('GET /api/groups: lọc theo type=course và type=major', async () => {
@@ -266,17 +316,94 @@ test('GET /api/groups: tìm kiếm theo mã, tên và mô tả không dấu ti�
   assert.deepEqual(byDesc.body.items.map((g) => g.code), ['IT001']);
 });
 
+test('GET /api/groups: xử lý tốt khi có hàng trăm nhóm (không gửi .in() quá dài gây Bad Request)', async () => {
+  for (let i = 0; i < 150; i += 1) {
+    sb.tables.groups.push({
+      id: randomUUID(),
+      type: 'course',
+      code: `CS${100 + i}`,
+      name: `Học phần mẫu ${i}`,
+      description: 'Mô tả học phần',
+      created_at: '2026-11-18T08:00:00.000Z',
+    });
+  }
+  const { status, body } = await reqJson('GET', '');
+  assert.equal(status, 200);
+  assert.equal(body.items.length, 153);
+  const se347 = body.items.find((g) => g.code === 'SE347');
+  assert.equal(se347.member_count, 1);
+});
+
+test('GET /api/groups: đếm chính xác member_count khi vượt quá giới hạn 1000 dòng của PostgREST', async () => {
+  for (let i = 0; i < 1055; i += 1) {
+    sb.tables.group_members.push({
+      group_id: i % 2 === 0 ? G_SE347 : G_IT001,
+      user_id: randomUUID(),
+      status: 'approved',
+      role: 'member',
+      joined_at: '2026-11-18T10:00:00.000Z',
+    });
+  }
+  const { status, body } = await reqJson('GET', '');
+  assert.equal(status, 200);
+  const byCode = Object.fromEntries(body.items.map((g) => [g.code, g]));
+  assert.equal(byCode.SE347.member_count, 1 + 528);
+  assert.equal(byCode.IT001.member_count, 1 + 527);
+});
+
+test('GET /api/groups: lọc ?mine=1 chỉ trả nhóm đã tham gia hoặc đang chờ duyệt', async () => {
+  const mineStudent = await reqJson('GET', '?mine=1');
+  assert.equal(mineStudent.status, 200);
+  assert.deepEqual(
+    mineStudent.body.items.map((g) => g.code),
+    ['IT001'],
+  );
+
+  currentActor = ACTORS.other;
+  const mineOther = await reqJson('GET', '?mine=true');
+  assert.equal(mineOther.status, 200);
+  assert.deepEqual(
+    mineOther.body.items.map((g) => g.code),
+    ['SE347'],
+  );
+});
+
 test('GET /api/groups: từ chối type không hợp lệ (400)', async () => {
   const { status } = await reqJson('GET', '?type=club');
   assert.equal(status, 400);
 });
 
-test('GET /api/groups/:id: trả chi tiết nhóm, 404 khi không có, 400 khi UUID sai', async () => {
+test('GET /api/groups/:id: trả chi tiết nhóm, member_count, pending_count theo quyền, 404/400', async () => {
   const ok = await reqJson('GET', `/${G_IT001}`);
   assert.equal(ok.status, 200);
   assert.equal(ok.body.code, 'IT001');
+  assert.equal(ok.body.member_count, 1);
   assert.equal(ok.body.my_status, 'approved');
   assert.equal(ok.body.my_role, 'member');
+  assert.equal(ok.body.can_access, true);
+  assert.equal(ok.body.can_manage, false);
+  assert.equal(ok.body.pending_count, undefined);
+
+  const outside = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(outside.status, 200);
+  assert.equal(outside.body.can_access, false);
+  assert.equal(outside.body.can_manage, false);
+  assert.equal(outside.body.pending_count, undefined);
+
+  currentActor = ACTORS.manager;
+  const mgr = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(mgr.status, 200);
+  assert.equal(mgr.body.member_count, 1);
+  assert.equal(mgr.body.can_access, true);
+  assert.equal(mgr.body.can_manage, true);
+  assert.equal(mgr.body.pending_count, 2);
+
+  currentActor = ACTORS.admin;
+  const adm = await reqJson('GET', `/${G_SE347}`);
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.can_access, true);
+  assert.equal(adm.body.can_manage, true);
+  assert.equal(adm.body.pending_count, 2);
 
   assert.equal((await reqJson('GET', `/${randomUUID()}`)).status, 404);
   assert.equal((await reqJson('GET', '/khong-hop-le')).status, 400);

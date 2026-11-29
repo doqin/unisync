@@ -11,6 +11,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { forbidden, HttpError, notFound } from '../lib/errors.js';
+import { canAccessGroup, canManageGroup } from '../lib/permissions.js';
 import { validate } from '../middleware/validate.js';
 import { stub } from './_stub.js';
 
@@ -26,6 +27,7 @@ const memberParams = z.object({
 const listQuerySchema = z.object({
   type: z.enum(['course', 'major'], { message: 'Loại nhóm không hợp lệ' }).optional(),
   q: z.string().trim().max(200, 'Từ khóa tối đa 200 ký tự').optional(),
+  mine: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
 const requestsQuerySchema = z.object({
@@ -59,25 +61,49 @@ async function loadGroup(sb, groupId) {
   return data;
 }
 
-/** Kiểm tra người dùng có phải Admin hệ thống hoặc Quản lý nhóm đã được duyệt hay không. */
-async function isGroupManagerOrAdmin(sb, groupId, userId, profileRole) {
-  if (profileRole === 'admin') return true;
+/** Đảm bảo nhóm tồn tại và người gọi là Quản lý nhóm hoặc Admin (FR-GRP-03). */
+async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
+  const group = await loadGroup(sb, groupId);
+  if (canManageGroup(profile, null)) return group;
   const { data: member, error } = await sb
     .from('group_members')
     .select('status, role')
     .eq('group_id', groupId)
-    .eq('user_id', userId)
+    .eq('user_id', user.id)
     .maybeSingle();
   if (error) throw error;
-  return member?.status === 'approved' && member?.role === 'manager';
+  if (!canManageGroup(profile, member)) {
+    throw forbidden('Chỉ quản lý nhóm hoặc quản trị viên mới có quyền thực hiện');
+  }
+  return group;
 }
 
-/** Đảm bảo nhóm tồn tại và người gọi là Quản lý nhóm hoặc Admin (FR-GRP-03). */
-async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
-  const group = await loadGroup(sb, groupId);
-  const allowed = await isGroupManagerOrAdmin(sb, groupId, user.id, profile?.role);
-  if (!allowed) throw forbidden('Chỉ quản lý nhóm hoặc quản trị viên mới có quyền thực hiện');
-  return group;
+/** Đếm thành viên đã duyệt theo từng nhóm bằng phân trang `.range()` để tránh giới hạn 1000 dòng của PostgREST. */
+async function loadApprovedMemberCounts(sb, groupIds) {
+  const PAGE_SIZE = 1000;
+  const counts = new Map();
+  if (groupIds && groupIds.length === 0) return counts;
+
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    let query = sb
+      .from('group_members')
+      .select('group_id')
+      .eq('status', 'approved');
+    if (groupIds && groupIds.length <= 50) {
+      query = query.in('group_id', groupIds);
+    }
+    const { data, error } = await query
+      .order('group_id')
+      .order('user_id')
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    for (const row of rows) {
+      counts.set(row.group_id, (counts.get(row.group_id) ?? 0) + 1);
+    }
+    if (rows.length < PAGE_SIZE) break;
+  }
+  return counts;
 }
 
 /**
@@ -87,26 +113,18 @@ async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
 export function createGroupsRouter({ db = supabaseAdmin } = {}) {
   const r = Router();
 
-  // FR-GRP-01: Danh sách nhóm (lọc theo loại: course/major, tìm kiếm theo tên/mã/mô tả).
+  // FR-GRP-01: Danh sách nhóm (lọc theo loại: course/major, mine=1, tìm kiếm theo tên/mã/mô tả).
   r.get('/', validate({ query: listQuerySchema }), async (req, res, next) => {
     try {
       const sb = db();
       const type = req.query.type;
+      const mineOnly = req.query.mine === '1' || req.query.mine === 'true';
       const keyword = foldVi(typeof req.query.q === 'string' ? req.query.q.trim() : '');
 
       let query = sb.from('groups').select('id, type, name, code, description, created_at');
       if (type) query = query.eq('type', type);
       const { data: groups, error } = await query.order('name');
       if (error) throw error;
-
-      const filtered = keyword
-        ? (groups ?? []).filter(
-            (g) =>
-              foldVi(g.name).includes(keyword) ||
-              foldVi(g.code).includes(keyword) ||
-              foldVi(g.description).includes(keyword),
-          )
-        : (groups ?? []);
 
       const { data: memberships, error: mErr } = await sb
         .from('group_members')
@@ -115,9 +133,39 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
       if (mErr) throw mErr;
 
       const byGroup = new Map((memberships ?? []).map((m) => [m.group_id, m]));
+      const filtered = (groups ?? []).filter((g) => {
+        if (
+          keyword &&
+          !foldVi(g.name).includes(keyword) &&
+          !foldVi(g.code).includes(keyword) &&
+          !foldVi(g.description).includes(keyword)
+        ) {
+          return false;
+        }
+        if (mineOnly) {
+          const st = byGroup.get(g.id)?.status;
+          return st === 'approved' || st === 'pending';
+        }
+        return true;
+      });
+
+      const memberCounts =
+        filtered.length > 0
+          ? await loadApprovedMemberCounts(
+              sb,
+              filtered.map((g) => g.id),
+            )
+          : new Map();
+
       const items = filtered.map((g) => {
         const m = byGroup.get(g.id);
-        return { ...g, my_status: m?.status ?? null, my_role: m?.role ?? null };
+        return {
+          ...g,
+          member_count: memberCounts.get(g.id) ?? 0,
+          my_status: m?.status ?? null,
+          my_role: m?.role ?? null,
+          can_manage: canManageGroup(req.profile, m),
+        };
       });
 
       res.json({ items });
@@ -126,20 +174,50 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
     }
   });
 
-  // FR-GRP-01: Chi tiết một nhóm kèm trạng thái thành viên của người gọi.
+  // FR-GRP-01: Chi tiết một nhóm kèm trạng thái thành viên và số lượng thành viên.
   r.get('/:id', validate({ params: groupIdParam }), async (req, res, next) => {
     try {
       const sb = db();
       const group = await loadGroup(sb, req.params.id);
-      const { data: member, error } = await sb
-        .from('group_members')
-        .select('status, role')
-        .eq('group_id', req.params.id)
-        .eq('user_id', req.user.id)
-        .maybeSingle();
-      if (error) throw error;
+      const [memberRes, approvedRes] = await Promise.all([
+        sb
+          .from('group_members')
+          .select('status, role')
+          .eq('group_id', req.params.id)
+          .eq('user_id', req.user.id)
+          .maybeSingle(),
+        sb
+          .from('group_members')
+          .select('*', { count: 'exact', head: true })
+          .eq('group_id', req.params.id)
+          .eq('status', 'approved'),
+      ]);
+      if (memberRes.error) throw memberRes.error;
+      if (approvedRes.error) throw approvedRes.error;
 
-      res.json({ ...group, my_status: member?.status ?? null, my_role: member?.role ?? null });
+      const member = memberRes.data;
+      const canAccess = canAccessGroup(req.profile, member);
+      const canManage = canManageGroup(req.profile, member);
+      const payload = {
+        ...group,
+        member_count: approvedRes.count ?? 0,
+        my_status: member?.status ?? null,
+        my_role: member?.role ?? null,
+        can_access: canAccess,
+        can_manage: canManage,
+      };
+
+      if (canManage) {
+        const { count: pendingCount, error: pErr } = await sb
+          .from('group_members')
+          .select('*', { count: 'exact', head: true })
+          .eq('group_id', req.params.id)
+          .eq('status', 'pending');
+        if (pErr) throw pErr;
+        payload.pending_count = pendingCount ?? 0;
+      }
+
+      res.json(payload);
     } catch (e) {
       next(e);
     }

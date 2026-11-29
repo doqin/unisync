@@ -262,6 +262,9 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .insert({ group_id: groupId, user_id: req.user.id, status: 'pending', role: 'member' })
         .select()
         .single();
+      if (insErr?.code === '23505') {
+        throw new HttpError(409, 'Yêu cầu tham gia nhóm đang chờ duyệt');
+      }
       if (insErr) throw insErr;
       res.status(201).json(created);
     } catch (e) {
@@ -302,7 +305,8 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
           .in('id', userIds);
         if (pErr) throw pErr;
 
-        const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+        const signedProfiles = await signAvatars(sb, profiles ?? []);
+        const profileMap = new Map(signedProfiles.map((p) => [p.id, p]));
         const items = list.map((m) => ({
           ...m,
           user: profileMap.get(m.user_id) ?? null,

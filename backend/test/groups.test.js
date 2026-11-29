@@ -16,6 +16,8 @@ const G_SE347 = randomUUID();
 const G_IT001 = randomUUID();
 const G_MAJ_SE = randomUUID();
 
+const OTHER_AVATAR_PATH = `avatars/${OTHER_STUDENT}/${randomUUID()}.png`;
+
 /** Supabase giả hỗ trợ `select`, `eq`, `in`, `order`, `insert`, `update`, `maybeSingle`, `single`. */
 function fakeSupabase() {
   const tables = {
@@ -23,8 +25,8 @@ function fakeSupabase() {
       { id: STUDENT, full_name: 'Nguyễn Văn A', avatar_url: null, major: 'KTPM', school: 'UIT', year: 3, role: 'student' },
       { id: MANAGER, full_name: 'Trần Quản Lý', avatar_url: null, major: 'KTPM', school: 'UIT', year: 4, role: 'student' },
       { id: ADMIN, full_name: 'Quản Trị Viên', avatar_url: null, major: 'KTPM', school: 'UIT', year: 4, role: 'admin' },
-      { id: PENDING_MGR, full_name: 'Lê Chờ Duyệt', avatar_url: null, major: 'KHMT', school: 'UIT', year: 2, role: 'student' },
-      { id: OTHER_STUDENT, full_name: 'Phạm Thị B', avatar_url: null, major: 'HTTT', school: 'UIT', year: 3, role: 'student' },
+      { id: PENDING_MGR, full_name: 'Lê Chờ Duyệt', avatar_url: 'invalid/path.png', major: 'KHMT', school: 'UIT', year: 2, role: 'student' },
+      { id: OTHER_STUDENT, full_name: 'Phạm Thị B', avatar_url: OTHER_AVATAR_PATH, major: 'HTTT', school: 'UIT', year: 3, role: 'student' },
     ],
     groups: [
       {
@@ -445,6 +447,10 @@ test('GET /api/groups/:id/requests: Quản lý nhóm và Admin xem được kèm
   const firstItem = pendingRes.body.items.find((x) => x.user_id === OTHER_STUDENT);
   assert.equal(firstItem.status, 'pending');
   assert.equal(firstItem.user.full_name, 'Phạm Thị B');
+  assert.equal(firstItem.user.avatar_url, `https://sb.test/sign/${OTHER_AVATAR_PATH}`);
+
+  const invalidAvatarItem = pendingRes.body.items.find((x) => x.user_id === PENDING_MGR);
+  assert.equal(invalidAvatarItem.user.avatar_url, null);
 
   currentActor = ACTORS.admin;
   const approvedRes = await reqJson('GET', `/${G_SE347}/requests?status=approved`);

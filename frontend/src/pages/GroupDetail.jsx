@@ -517,6 +517,12 @@ export default function GroupDetail() {
     }
   }
 
+  const isSoleManager =
+    group?.my_status === 'approved' &&
+    group?.my_role === 'manager' &&
+    profile?.role !== 'admin' &&
+    (group?.manager_count ?? 0) <= 1;
+
   return (
     <Container className="py-4">
       <div className="mb-3">
@@ -671,26 +677,36 @@ export default function GroupDetail() {
 
       <Modal show={showLeaveModal} onHide={() => !leaveBusy && setShowLeaveModal(false)} centered>
         <Modal.Header closeButton={!leaveBusy}>
-          <Modal.Title className="h6 mb-0">Rời khỏi nhóm?</Modal.Title>
+          <Modal.Title className="h6 mb-0">
+            {isSoleManager ? 'Không thể rời nhóm' : 'Rời khỏi nhóm?'}
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <p className="mb-0">
-            Bạn có chắc muốn rời khỏi nhóm <strong>{group?.name}</strong>? Sau khi rời nhóm, bạn sẽ không xem được bảng tin và các nội dung riêng tư của nhóm cho tới khi được duyệt lại.
-          </p>
-          {group?.my_role === 'manager' && (
-            <p className="small text-danger mt-2 mb-0">
-              Lưu ý: Bạn đang là Quản lý nhóm này. Nếu rời nhóm, bạn cũng sẽ mất quyền quản lý nhóm.
+          {isSoleManager ? (
+            <p className="mb-0 text-danger">
+              Bạn là Quản lý nhóm duy nhất nên hiện không thể rời nhóm. Hãy liên hệ Quản trị viên để chuyển quyền quản lý cho thành viên khác trước khi rời.
             </p>
+          ) : (
+            <>
+              <p className="mb-0">
+                Bạn có chắc muốn rời khỏi nhóm <strong>{group?.name}</strong>? Sau khi rời nhóm, bạn sẽ không xem được bảng tin và các nội dung riêng tư của nhóm cho tới khi được duyệt lại.
+              </p>
+              {group?.my_role === 'manager' && (
+                <p className="small text-danger mt-2 mb-0">
+                  Lưu ý: Bạn đang là Quản lý nhóm này. Nếu rời nhóm, bạn cũng sẽ mất quyền quản lý nhóm.
+                </p>
+              )}
+            </>
           )}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="outline-secondary" size="sm" disabled={leaveBusy} onClick={() => setShowLeaveModal(false)}>
-            Ở lại
+            {isSoleManager ? 'Đóng' : 'Ở lại'}
           </Button>
           <Button
             variant="danger"
             size="sm"
-            disabled={leaveBusy}
+            disabled={leaveBusy || isSoleManager}
             aria-busy={leaveBusy}
             onClick={() => handleLeaveOrCancel(false)}
           >

@@ -1,5 +1,44 @@
-import PageStub from '../components/PageStub.jsx';
+// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro và cài đặt (FR-STU-01..03).
+import { useCallback, useEffect, useState } from 'react';
+import { Col, Container, Row } from 'react-bootstrap';
+import ErrorAlert from '../components/ErrorAlert.jsx';
+import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import PomodoroSettings from '../components/PomodoroSettings.jsx';
+import PomodoroTimer from '../components/PomodoroTimer.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { usePomodoro } from '../context/PomodoroContext.jsx';
+import { api } from '../lib/api.js';
+import '../styles/study.css';
 
 export default function Study() {
-  return <PageStub title="Góc học tập – Pomodoro" owner="Minh Trọng" reqs="FR-STU-01..04,07" />;
+  const { setProfile } = useAuth();
+  const { timer, settingsReady } = usePomodoro();
+  const [error, setError] = useState(null);
+
+  // AuthContext bỏ qua lỗi tải hồ sơ, nên trang tự tải khi chưa có để báo lỗi và cho thử lại.
+  const load = useCallback(() => {
+    setError(null);
+    api('/me').then((me) => setProfile(me.profile)).catch(setError);
+  }, [setProfile]);
+  useEffect(() => {
+    if (!settingsReady) load();
+  }, [settingsReady, load]);
+
+  return (
+    <Container className="py-4">
+      <h1 className="h3 mb-4">Góc học tập</h1>
+      {!settingsReady && !error && <LoadingSpinner />}
+      {/* Không tải được cài đặt thì đồng hồ vẫn dùng được; ẩn form để không ghi đè cài đặt thật bằng giá trị mặc định. */}
+      {!settingsReady && (
+        <ErrorAlert error={error} onRetry={load}
+          title="Không tải được cài đặt của bạn. Đồng hồ đang dùng cài đặt gần nhất trên thiết bị này hoặc mặc định." />
+      )}
+      {(settingsReady || error) && (
+        <Row className="g-4 justify-content-center">
+          <Col xs={12} lg={7}><PomodoroTimer /></Col>
+          {settingsReady && <Col xs={12} lg={5}><PomodoroSettings settings={timer.settings} /></Col>}
+        </Row>
+      )}
+    </Container>
+  );
 }

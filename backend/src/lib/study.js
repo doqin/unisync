@@ -8,6 +8,9 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const VN_OFFSET = 7 * 60 * MINUTE; // UTC+7, không có giờ mùa hè
 
+/** Số ngày gần nhất (tính cả hôm nay) trả về cho biểu đồ (FR-STU-06). */
+export const DAILY_DAYS = 30;
+
 export const MAX_CLOCK_SKEW_MS = 5 * MINUTE;
 export const MAX_SESSION_AGE_MS = 7 * DAY; // đủ cho phiên chờ gửi lại khi mất mạng, hạn chế khai lùi ngày để nối streak
 
@@ -27,7 +30,7 @@ export const vnDay = (ms) => Math.floor((ms + VN_OFFSET) / DAY);
 /** Hôm nay chưa học thì streak tính đến hôm qua vẫn còn: ngày hôm nay chưa bị bỏ lỡ. */
 function computeStreak(days, today) {
   let longest = 0;
-  for (const day of days) {
+  for (const day of days.keys()) {
     if (days.has(day - 1)) continue; // chỉ đếm từ ngày đầu của mỗi chuỗi
     let length = 1;
     while (days.has(day + length)) length += 1;
@@ -43,6 +46,7 @@ function computeStreak(days, today) {
 
 /**
  * Tuần bắt đầu từ thứ Hai; tháng theo lịch. Cả hai là kỳ hiện tại, không phải 7/30 ngày gần nhất.
+ * `daily`: đủ DAILY_DAYS ngày gần nhất, cũ → mới, ngày không học bằng 0.
  * @param {{ started_at: string, duration_minutes: number }[]} sessions
  * @param {number} now
  */
@@ -54,11 +58,14 @@ export function computeStats(sessions, now) {
     month: today - (new Date(now + VN_OFFSET).getUTCDate() - 1),
   };
   const totals = Object.fromEntries(Object.keys(firstDay).map((period) => [period, { minutes: 0, sessions: 0 }]));
-  const days = new Set();
+  const days = new Map(); // ngày → { minutes, sessions }
 
   for (const s of sessions) {
     const day = vnDay(Date.parse(s.started_at) + s.duration_minutes * MINUTE);
-    days.add(day);
+    const total = days.get(day) ?? { minutes: 0, sessions: 0 };
+    total.minutes += s.duration_minutes;
+    total.sessions += 1;
+    days.set(day, total);
     for (const period of Object.keys(firstDay)) {
       if (day < firstDay[period] || day > today) continue;
       totals[period].minutes += s.duration_minutes;
@@ -66,5 +73,9 @@ export function computeStats(sessions, now) {
     }
   }
 
-  return { ...totals, streak: computeStreak(days, today) };
+  const daily = Array.from({ length: DAILY_DAYS }, (_, i) => {
+    const day = today - DAILY_DAYS + 1 + i;
+    return { date: new Date(day * DAY).toISOString().slice(0, 10), ...(days.get(day) ?? { minutes: 0, sessions: 0 }) };
+  });
+  return { ...totals, streak: computeStreak(days, today), daily };
 }

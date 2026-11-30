@@ -2,9 +2,11 @@
 // Đặt ngoài <Routes> để vẫn tự chuyển phiên khi người dùng rời /study sang trang khác.
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext.jsx';
+import { useStudyAlerts } from '../hooks/useStudyAlerts.js';
 import { useStudySync } from '../hooks/useStudySync.js';
 import { advance, applySettings, pause, reset, setLabel, skipBreak, start } from '../lib/pomodoro.js';
 import { createPomodoroStore } from '../lib/pomodoroStore.js';
+import { wakeAfter } from '../lib/wakeTimer.js';
 
 const PomodoroContext = createContext(null);
 export const usePomodoro = () => useContext(PomodoroContext);
@@ -26,19 +28,19 @@ export function PomodoroProvider({ children }) {
   // Hẹn giờ có thể chạy sớm vài ms (trạng thái chưa đổi) nên phải tự hẹn lại.
   useEffect(() => {
     if (timer.status !== 'running') return undefined;
-    let id;
+    let cancel = () => {};
     const check = () => {
-      clearTimeout(id);
+      cancel();
       store.update(advance);
       const current = store.getSnapshot();
-      if (current.status === 'running') id = setTimeout(check, Math.max(50, current.endsAt - Date.now()));
+      if (current.status === 'running') cancel = wakeAfter(check, Math.max(50, current.endsAt - Date.now()));
     };
     check();
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
     window.addEventListener('pageshow', check);
     return () => {
-      clearTimeout(id);
+      cancel();
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('focus', check);
       window.removeEventListener('pageshow', check);
@@ -46,17 +48,18 @@ export function PomodoroProvider({ children }) {
   }, [store, timer]);
 
   const sync = useStudySync(store, userId, timer.pending.length);
+  const unlockAlerts = useStudyAlerts(store, userId, timer);
 
   const value = useMemo(() => ({
     timer,
     settingsReady,
     sync,
-    start: () => store.update(start),
+    start: () => { unlockAlerts(); store.update(start); },
     pause: () => store.update(pause),
     reset: () => store.update(reset),
-    skipBreak: () => store.update(skipBreak),
+    skipBreak: () => { unlockAlerts(); store.update(skipBreak); },
     setLabel: (label) => store.update((s) => setLabel(s, label)),
-  }), [store, timer, settingsReady, sync]);
+  }), [store, timer, settingsReady, sync, unlockAlerts]);
 
   return <PomodoroContext.Provider value={value}>{children}</PomodoroContext.Provider>;
 }

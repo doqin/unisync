@@ -58,9 +58,10 @@ function run(state, startedAt) {
  * `remainingMs` chỉ có nghĩa khi không chạy; khi chạy dùng `getRemaining()`.
  * `pending`: phiên tập trung đã xong nhưng chưa lưu lên server (FR-STU-04). Nằm chung trạng thái với đồng hồ nên
  * được ghi cùng lúc với bước chuyển phiên: mất mạng hay tải lại trang đều không mất phiên.
+ * `lastEnd`: phiên gần nhất tự hết giờ (không tính bỏ qua), để báo hết phiên (FR-STU-07).
  */
 export function createTimer(settings) {
-  return idle({ settings: normalizeSettings(settings), focusDone: 0, label: '', pending: [] }, 'focus');
+  return idle({ settings: normalizeSettings(settings), focusDone: 0, label: '', pending: [], lastEnd: null }, 'focus');
 }
 
 /** Kẹp trong [0, durationMs] để số hiển thị vẫn hợp lý nếu đồng hồ hệ thống bị chỉnh lùi. */
@@ -80,13 +81,18 @@ function nextPhase(state) {
   return idle({ ...state, focusDone: state.phase === 'long_break' ? 0 : state.focusDone }, 'focus');
 }
 
+/** Phiên hiện tại tự hết giờ: như `nextPhase` nhưng ghi lại để báo. */
+function complete(state) {
+  return { ...nextPhase(state), lastEnd: { phase: state.phase, endedAt: state.endsAt } };
+}
+
 /** Chuyển phiên nếu đã đến giờ. Gọi lúc nào, bao nhiêu lần cũng được. */
 export function advance(state, now) {
   if (state.status !== 'running' || now < state.endsAt) return state;
-  if (now - state.endsAt > CATCH_UP_MS) return nextPhase(state);
+  if (now - state.endsAt > CATCH_UP_MS) return complete(state);
   let next = state;
   // Phiên sau bắt đầu đúng lúc phiên trước kết thúc, không phải lúc trình duyệt kịp xử lý, nên không trôi dần.
-  while (now >= next.endsAt) next = run(nextPhase(next), next.endsAt);
+  while (now >= next.endsAt) next = run(complete(next), next.endsAt);
   return next;
 }
 
@@ -142,10 +148,12 @@ export function toSessionBody({ endedAt, minutes, label }) {
   };
 }
 
-const isPending = (p) => Number.isInteger(p?.endedAt) && p.endedAt > 0 && p.endedAt < 8.64e15 // giới hạn của Date
-  && isValidSetting('focus', p.minutes) && typeof p.label === 'string';
+const isTimestamp = (ms) => Number.isInteger(ms) && ms > 0 && ms < 8.64e15; // giới hạn của Date
+const isPending = (p) => isTimestamp(p?.endedAt) && isValidSetting('focus', p.minutes) && typeof p.label === 'string';
 
-/** Đọc trạng thái đã lưu. Dữ liệu hỏng → null. Thiếu `label` / `pending` (bản lưu cũ) vẫn đọc được. */
+const isLastEnd = (e) => isTimestamp(e?.endedAt) && Object.hasOwn(PHASES, e.phase);
+
+/** Đọc trạng thái đã lưu. Dữ liệu hỏng → null. Thiếu `label` / `pending` / `lastEnd` (bản lưu cũ) vẫn đọc được. */
 export function parseTimer(json) {
   let raw;
   try {
@@ -160,6 +168,7 @@ export function parseTimer(json) {
     focusDone: raw.focusDone,
     label: typeof raw.label === 'string' ? raw.label : '',
     pending: Array.isArray(raw.pending) ? raw.pending.filter(isPending) : [],
+    lastEnd: isLastEnd(raw.lastEnd) ? raw.lastEnd : null,
   };
   if (raw.status === 'idle') return idle(base, raw.phase);
 

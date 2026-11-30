@@ -1,8 +1,9 @@
-// Thống kê học tập (FR-STU-05) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
+// Thống kê học tập (FR-STU-05, FR-STU-06) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Col, Container, Row } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
+import StudyChart from '../components/StudyChart.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
 import { api } from '../lib/api.js';
@@ -76,9 +77,11 @@ export default function StudyStats() {
                 </Col>
               ))}
             </Row>
-            <p className="small text-body-secondary mb-0">
+            <p className="small text-body-secondary mb-4">
               Tính theo giờ Việt Nam, vào ngày hoàn thành phiên. Tuần bắt đầu từ thứ Hai.
             </p>
+
+            <StudyChart daily={stats.daily} />
           </>
         )}
       </AsyncState>

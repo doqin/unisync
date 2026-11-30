@@ -1,4 +1,4 @@
-// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro, nhãn phiên và cài đặt (FR-STU-01..04).
+// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro, nhãn phiên, cài đặt và báo hết phiên (FR-STU-01..04, 07).
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Col, Container, Row } from 'react-bootstrap';
@@ -6,6 +6,7 @@ import ErrorAlert from '../components/ErrorAlert.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import PomodoroSettings from '../components/PomodoroSettings.jsx';
 import PomodoroTimer from '../components/PomodoroTimer.jsx';
+import StudyAlertSettings from '../components/StudyAlertSettings.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
@@ -42,7 +43,10 @@ export default function Study() {
       {(settingsReady || error) && (
         <Row className="g-4 justify-content-center">
           <Col xs={12} lg={7}><PomodoroTimer /></Col>
-          {settingsReady && <Col xs={12} lg={5}><PomodoroSettings settings={timer.settings} /></Col>}
+          <Col xs={12} lg={5}>
+            {settingsReady && <PomodoroSettings settings={timer.settings} className="mb-4" />}
+            <StudyAlertSettings />
+          </Col>
         </Row>
       )}
     </Container>

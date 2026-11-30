@@ -29,6 +29,9 @@ export const CATCH_UP_MS = 5 * 60_000;
 
 const MINUTE = 60_000;
 
+/** Độ dài tối đa của nhãn / môn học, khớp với backend/src/routes/study.js. */
+export const LABEL_MAX = 100;
+
 export function isValidSetting(key, value) {
   const [min, max] = LIMITS[key];
   return Number.isInteger(value) && value >= min && value <= max;
@@ -53,9 +56,11 @@ function run(state, startedAt) {
 /**
  * `focusDone`: số phiên tập trung đã xong kể từ lần nghỉ dài gần nhất.
  * `remainingMs` chỉ có nghĩa khi không chạy; khi chạy dùng `getRemaining()`.
+ * `pending`: phiên tập trung đã xong nhưng chưa lưu lên server (FR-STU-04). Nằm chung trạng thái với đồng hồ nên
+ * được ghi cùng lúc với bước chuyển phiên: mất mạng hay tải lại trang đều không mất phiên.
  */
 export function createTimer(settings) {
-  return idle({ settings: normalizeSettings(settings), focusDone: 0 }, 'focus');
+  return idle({ settings: normalizeSettings(settings), focusDone: 0, label: '', pending: [] }, 'focus');
 }
 
 /** Kẹp trong [0, durationMs] để số hiển thị vẫn hợp lý nếu đồng hồ hệ thống bị chỉnh lùi. */
@@ -68,7 +73,9 @@ export function getRemaining(state, now) {
 function nextPhase(state) {
   if (state.phase === 'focus') {
     const focusDone = state.focusDone + 1;
-    return idle({ ...state, focusDone }, focusDone >= state.settings.long_break_every ? 'long_break' : 'short_break');
+    const session = { endedAt: state.endsAt, minutes: Math.round(state.durationMs / MINUTE), label: state.label.trim() };
+    const pending = [...state.pending, session];
+    return idle({ ...state, focusDone, pending }, focusDone >= state.settings.long_break_every ? 'long_break' : 'short_break');
   }
   return idle({ ...state, focusDone: state.phase === 'long_break' ? 0 : state.focusDone }, 'focus');
 }
@@ -115,7 +122,30 @@ export function applySettings(state, raw, now) {
   return next.status === 'idle' ? idle(next, next.phase) : next;
 }
 
-/** Đọc trạng thái đã lưu. Dữ liệu hỏng → null. */
+/** Nhãn / môn học, gắn vào phiên lúc hoàn thành. Giữ nguyên khoảng trắng vì người dùng có thể đang gõ dở. */
+export function setLabel(state, label) {
+  return label === state.label ? state : { ...state, label };
+}
+
+/** Bỏ phiên khỏi hàng chờ. `endedAt` là duy nhất vì hai phiên không thể kết thúc cùng lúc. */
+export function removePending(state, endedAt) {
+  const pending = state.pending.filter((p) => p.endedAt !== endedAt);
+  return pending.length === state.pending.length ? state : { ...state, pending };
+}
+
+/** Nội dung gửi tới POST /api/study/sessions. */
+export function toSessionBody({ endedAt, minutes, label }) {
+  return {
+    started_at: new Date(endedAt - minutes * MINUTE).toISOString(),
+    duration_minutes: minutes,
+    label: label || null,
+  };
+}
+
+const isPending = (p) => Number.isInteger(p?.endedAt) && p.endedAt > 0 && p.endedAt < 8.64e15 // giới hạn của Date
+  && isValidSetting('focus', p.minutes) && typeof p.label === 'string';
+
+/** Đọc trạng thái đã lưu. Dữ liệu hỏng → null. Thiếu `label` / `pending` (bản lưu cũ) vẫn đọc được. */
 export function parseTimer(json) {
   let raw;
   try {
@@ -125,7 +155,12 @@ export function parseTimer(json) {
   }
   if (!raw || !Object.hasOwn(PHASES, raw.phase) || !Number.isInteger(raw.focusDone) || raw.focusDone < 0) return null;
 
-  const base = { settings: normalizeSettings(raw.settings), focusDone: raw.focusDone };
+  const base = {
+    settings: normalizeSettings(raw.settings),
+    focusDone: raw.focusDone,
+    label: typeof raw.label === 'string' ? raw.label : '',
+    pending: Array.isArray(raw.pending) ? raw.pending.filter(isPending) : [],
+  };
   if (raw.status === 'idle') return idle(base, raw.phase);
 
   const { phase, status, durationMs, remainingMs, endsAt } = raw;

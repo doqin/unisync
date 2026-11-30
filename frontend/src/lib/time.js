@@ -27,3 +27,11 @@ export function formatFullDateTime(iso) {
   if (Number.isNaN(ts)) return '';
   return new Date(ts).toLocaleString('vi-VN');
 }
+
+/** Số phút → "45 phút", "2 giờ", "1 giờ 25 phút". */
+export function formatMinutes(total) {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (!hours) return `${minutes} phút`;
+  return minutes ? `${hours} giờ ${minutes} phút` : `${hours} giờ`;
+}

@@ -1,8 +1,8 @@
 // Mặt đồng hồ Pomodoro (FR-STU-01, FR-STU-03) – phụ trách: Minh Trọng.
 import { useEffect, useReducer } from 'react';
-import { Button, Card } from 'react-bootstrap';
+import { Button, Card, Form } from 'react-bootstrap';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
-import { PHASES, formatClock, getRemaining } from '../lib/pomodoro.js';
+import { LABEL_MAX, PHASES, formatClock, getRemaining } from '../lib/pomodoro.js';
 
 const RADIUS = 54;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -25,7 +25,7 @@ function useRepaint(active) {
 }
 
 export default function PomodoroTimer() {
-  const { timer, start, pause, reset, skipBreak } = usePomodoro();
+  const { timer, start, pause, reset, skipBreak, setLabel } = usePomodoro();
   const { phase, status, durationMs, focusDone, settings } = timer;
   const running = status === 'running';
   useRepaint(running);
@@ -81,6 +81,12 @@ export default function PomodoroTimer() {
           <Button className="study-btn" variant="outline-primary" onClick={skipBreak}>Bỏ qua giờ nghỉ</Button>
         )}
       </div>
+
+      <Form.Group controlId="pomo-label" className="study-label mb-4 text-start">
+        <Form.Label>Nhãn / môn học <span className="text-body-secondary">(không bắt buộc)</span></Form.Label>
+        <Form.Control type="text" maxLength={LABEL_MAX} autoComplete="off" placeholder="Ví dụ: Giải tích"
+          value={timer.label} onChange={(e) => setLabel(e.target.value)} />
+      </Form.Group>
 
       <div className="study-cycle" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => (

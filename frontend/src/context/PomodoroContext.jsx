@@ -2,7 +2,8 @@
 // Đặt ngoài <Routes> để vẫn tự chuyển phiên khi người dùng rời /study sang trang khác.
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext.jsx';
-import { advance, applySettings, pause, reset, skipBreak, start } from '../lib/pomodoro.js';
+import { useStudySync } from '../hooks/useStudySync.js';
+import { advance, applySettings, pause, reset, setLabel, skipBreak, start } from '../lib/pomodoro.js';
 import { createPomodoroStore } from '../lib/pomodoroStore.js';
 
 const PomodoroContext = createContext(null);
@@ -44,14 +45,18 @@ export function PomodoroProvider({ children }) {
     };
   }, [store, timer]);
 
+  const sync = useStudySync(store, userId, timer.pending.length);
+
   const value = useMemo(() => ({
     timer,
     settingsReady,
+    sync,
     start: () => store.update(start),
     pause: () => store.update(pause),
     reset: () => store.update(reset),
     skipBreak: () => store.update(skipBreak),
-  }), [store, timer, settingsReady]);
+    setLabel: (label) => store.update((s) => setLabel(s, label)),
+  }), [store, timer, settingsReady, sync]);
 
   return <PomodoroContext.Provider value={value}>{children}</PomodoroContext.Provider>;
 }

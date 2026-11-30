@@ -23,6 +23,13 @@
 
 .study-btn { min-height: 2.75rem; min-width: 7.5rem; }
 
+.study-label { width: min(100%, 22rem); margin-inline: auto; }
+
 .study-cycle { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .study-cycle-dot { width: 0.75rem; height: 0.75rem; border: 2px solid var(--us-primary); border-radius: 50%; }
 .study-cycle-dot.is-done { background: var(--us-primary); }
+
+/* ---------- Thống kê ---------- */
+.study-stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.study-streak { background: var(--us-primary-subtle); }
+.study-streak .study-stat-value { color: var(--us-primary-active); }

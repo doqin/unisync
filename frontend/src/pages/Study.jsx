@@ -1,10 +1,12 @@
-// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro và cài đặt (FR-STU-01..03).
+// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro, nhãn phiên và cài đặt (FR-STU-01..04).
 import { useCallback, useEffect, useState } from 'react';
-import { Col, Container, Row } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { Button, Col, Container, Row } from 'react-bootstrap';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import PomodoroSettings from '../components/PomodoroSettings.jsx';
 import PomodoroTimer from '../components/PomodoroTimer.jsx';
+import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
 import { api } from '../lib/api.js';
@@ -26,7 +28,11 @@ export default function Study() {
 
   return (
     <Container className="py-4">
-      <h1 className="h3 mb-4">Góc học tập</h1>
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 className="h3 mb-0">Góc học tập</h1>
+        <Button as={Link} to="/study/stats" variant="outline-primary">Xem thống kê</Button>
+      </div>
+      <StudySyncAlert />
       {!settingsReady && !error && <LoadingSpinner />}
       {/* Không tải được cài đặt thì đồng hồ vẫn dùng được; ẩn form để không ghi đè cài đặt thật bằng giá trị mặc định. */}
       {!settingsReady && (

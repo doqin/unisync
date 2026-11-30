@@ -7,9 +7,12 @@ const int = (label, min, max) => {
   return z.number({ error: message }).int(message).min(min, message).max(max, message);
 };
 
+/** Thời lượng một phiên tập trung: dùng cho cả cài đặt và phiên đã hoàn thành (FR-STU-04). */
+export const focusMinutes = int('Thời gian tập trung', 1, 180);
+
 // Ghi đè cả cột jsonb nên bắt buộc đủ 4 trường; trường lạ bị từ chối.
 export const pomodoroSettingsSchema = z.strictObject({
-  focus: int('Thời gian tập trung', 1, 180),
+  focus: focusMinutes,
   short_break: int('Thời gian nghỉ ngắn', 1, 60),
   long_break: int('Thời gian nghỉ dài', 1, 120),
   long_break_every: int('Số phiên trước khi nghỉ dài', 1, 12),

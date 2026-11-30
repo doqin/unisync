@@ -19,7 +19,10 @@ const done = (end, minutes) => endingAt(vn(end), minutes);
 
 test('thống kê: chưa có phiên nào thì tất cả bằng 0', () => {
   const zero = { minutes: 0, sessions: 0 };
-  assert.deepEqual(computeStats([], vn('2026-12-09T10:00:00')), {
+  const { daily, ...summary } = computeStats([], vn('2026-12-09T10:00:00'));
+  assert.equal(daily.length, 30);
+  assert.ok(daily.every((d) => d.minutes === 0 && d.sessions === 0));
+  assert.deepEqual(summary, {
     today: zero, week: zero, month: zero, streak: { current: 0, longest: 0, today_done: false },
   });
 });
@@ -63,6 +66,24 @@ test('streak: nhiều phiên một ngày tính một; hôm nay chưa học vẫn
 test('streak: chuỗi dài nhất khác chuỗi hiện tại, qua năm mới, không phụ thuộc thứ tự', () => {
   const sessions = ['2027-01-04', '2026-12-31', '2026-12-30', '2027-01-01', '2027-01-03'].map((d) => done(`${d}T12:00:00`));
   assert.deepEqual(computeStats(sessions, vn('2027-01-04T13:00:00')).streak, { current: 2, longest: 3, today_done: true });
+});
+
+test('biểu đồ: đủ 30 ngày gần nhất theo giờ Việt Nam, cũ → mới, gộp phiên cùng ngày, bỏ ngày ngoài khoảng', () => {
+  const { daily } = computeStats([
+    done('2026-11-09T23:59:59', 99), // ngay trước khoảng 30 ngày
+    done('2026-11-10T00:00:00', 10),
+    done('2026-12-08T12:00:00', 20),
+    done('2026-12-09T00:10:00', 25),
+    done('2026-12-09T00:40:00', 30),
+  ], vn('2026-12-09T01:00:00')); // theo UTC vẫn là ngày 08
+  assert.equal(daily.length, 30);
+  assert.deepEqual(daily[0], { date: '2026-11-10', minutes: 10, sessions: 1 });
+  assert.deepEqual(daily.slice(-3), [
+    { date: '2026-12-07', minutes: 0, sessions: 0 },
+    { date: '2026-12-08', minutes: 20, sessions: 1 },
+    { date: '2026-12-09', minutes: 55, sessions: 2 },
+  ]);
+  assert.equal(daily.reduce((sum, d) => sum + d.minutes, 0), 85);
 });
 
 test('sessionId: là UUID, cố định theo người dùng và thời điểm', () => {
@@ -176,7 +197,9 @@ test('GET /stats: chỉ tính phiên của chính mình', async () => {
   assert.equal((await stats()).today.sessions, 0);
   user = USER;
   const once = { minutes: 50, sessions: 1 };
-  assert.deepEqual(await stats(), {
+  const { daily, ...summary } = await stats();
+  assert.deepEqual(daily.at(-1), { date: '2026-12-09', ...once });
+  assert.deepEqual(summary, {
     today: once, week: once, month: once, streak: { current: 1, longest: 1, today_done: true },
   });
 });

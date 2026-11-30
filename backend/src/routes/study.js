@@ -80,7 +80,8 @@ export function createStudyRouter({ db = supabaseAdmin, now = Date.now } = {}) {
     }
   });
 
-  // FR-STU-05 → { today, week, month: { minutes, sessions }, streak: { current, longest, today_done } }.
+  // FR-STU-05, FR-STU-06 → { today, week, month: { minutes, sessions }, streak: { current, longest, today_done },
+  //   daily: [{ date: "YYYY-MM-DD", minutes, sessions }] } (30 ngày gần nhất, cũ → mới).
   r.get('/stats', async (req, res, next) => {
     try {
       res.json(computeStats(await loadSessions(db(), req.user.id), now()));

@@ -33,3 +33,11 @@
 .study-stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .study-streak { background: var(--us-primary-subtle); }
 .study-streak .study-stat-value { color: var(--us-primary-active); }
+
+/* Chart.js cần khung có chiều cao cố định và position: relative; chiều cao đã gồm nhãn trục ngang. */
+.study-chart { position: relative; height: 18rem; }
+.study-table { font-variant-numeric: tabular-nums; }
+
+/* ---------- Báo khi hết phiên ---------- */
+/* Công tắc của Bootstrap dùng màu xanh cố định, không theo --bs-primary. */
+.study-alerts .form-check-input:checked { background-color: var(--us-primary); border-color: var(--us-primary); }

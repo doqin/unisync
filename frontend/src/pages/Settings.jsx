@@ -6,6 +6,7 @@ import AsyncState from '../components/AsyncState.jsx';
 import ChangePassword from '../components/ChangePassword.jsx';
 import PomodoroSettings from '../components/PomodoroSettings.jsx';
 import ProfileSettings from '../components/ProfileSettings.jsx';
+import ThemeSettings from '../components/ThemeSettings.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 
@@ -27,6 +28,7 @@ export default function Settings() {
         {profile && <ProfileSettings profile={profile} onChange={(p) => { setProfile(p); syncNavbarProfile(p); }} />}
         {profile && <PomodoroSettings settings={profile.pomodoro_settings} className="mb-4" />}
       </AsyncState>
+      <ThemeSettings />
       <ChangePassword />
     </Container>
   );

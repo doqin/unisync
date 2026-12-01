@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Button, Col, Container, Row } from 'react-bootstrap';
 import 'aos/dist/aos.css'; // chỉ dùng CSS hiệu ứng; việc kích hoạt tự làm bằng IntersectionObserver
+import BrandText from '../components/BrandText.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const fadeUp = (delay = 0) => ({ 'data-aos': 'fade-up', 'data-aos-delay': delay || undefined });
@@ -69,7 +70,7 @@ export default function Landing() {
           <Row className="align-items-center gy-5">
             <Col lg={6}>
               <h1 id="landing-title" className="landing-hero-title mb-4" {...fadeUp()}>
-                <span className="text-gradient">UniSync</span><br />
+                <BrandText className="text-primary" /><br />
                 Học cùng nhau, dễ&nbsp;hơn
               </h1>
               <p className="landing-lead mb-4" {...fadeUp(100)}>
@@ -77,8 +78,8 @@ export default function Landing() {
                 với Pomodoro và tìm đồng đội cho đồ án – tất cả ở một nơi.
               </p>
               <div className="d-grid d-sm-flex gap-2 mb-3" {...fadeUp(200)}>
-                <Button as={Link} to="/register" size="lg" variant="gradient">Đăng ký miễn phí</Button>
-                <Button as={Link} to="/login" size="lg" variant="gradient-outline">Đăng nhập</Button>
+                <Button as={Link} to="/register" size="lg" variant="primary">Đăng ký miễn phí</Button>
+                <Button as={Link} to="/login" size="lg" variant="outline-primary">Đăng nhập</Button>
               </div>
               <p className="small text-body-secondary mb-0 d-flex align-items-center gap-2" {...fadeUp(300)}>
                 <Icon name="shield" size={18} />
@@ -97,7 +98,7 @@ export default function Landing() {
           <Row className="align-items-center gy-5">
             <Col lg={6}>
               <h2 id="features-title" className="landing-section-title mb-4" {...fadeUp()}>
-                <span className="text-gradient">Một tài khoản</span><br />
+                <span className="text-primary">Một tài khoản</span><br />
                 Đủ mọi việc học
               </h2>
               <p className="landing-lead mb-4" {...fadeUp(100)}>
@@ -124,7 +125,7 @@ export default function Landing() {
         <Container>
           <div className="text-center mb-5">
             <h2 id="steps-title" className="landing-section-title mb-4" {...fadeUp()}>
-              <span className="text-gradient">Bắt đầu</span><br />
+              <span className="text-primary">Bắt đầu</span><br />
               chỉ với 3&nbsp;bước
             </h2>
             <p className="landing-lead mx-auto mb-0" {...fadeUp(100)}>

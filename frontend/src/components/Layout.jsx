@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Container, Dropdown, Nav, Navbar, OverlayTrigger, Tooltip } from 'react-bootstrap';
 import Avatar from './Avatar.jsx';
+import BrandText from './BrandText.jsx';
 import Icon from './Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -129,7 +130,7 @@ export default function Layout() {
           <Container>
             <Navbar.Brand as={Link} to={user ? '/home' : '/'} className="app-brand">
               <img src="/logo.svg" alt="" width="32" height="32" className="app-brand-logo" />
-              UniSync
+              <BrandText />
             </Navbar.Brand>
 
             {user && (
@@ -187,7 +188,7 @@ export default function Layout() {
         <Container className="py-4">
           <div className="row gy-3">
             <div className="col-12 col-md-5">
-              <p className="fw-bold mb-1">UniSync</p>
+              <p className="mb-1 fs-5"><BrandText /></p>
               <p className="text-body-secondary small mb-0">
                 Mạng xã hội học tập dành cho sinh viên Việt Nam (email .edu.vn).
               </p>

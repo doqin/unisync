@@ -877,3 +877,70 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #cbd5e1 !important; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:not(.lib-favorite):not(.btn-outline-danger) { color: #1e293b !important; }
+
+/* ---------- Giao diện tối ----------
+   Chỉ có tác dụng khi <html data-bs-theme="dark"> (PR #105); giao diện sáng không đổi.
+   Biến --us-* lấy theo chủ đề; chỉ ghi đè các màu viết cứng ở trên. */
+[data-bs-theme="dark"] .lib-cmt-bubble,
+[data-bs-theme="dark"] .lib-pill { background: #222632; }
+[data-bs-theme="dark"] .lib-pill:focus-within { background: var(--us-surface); }
+[data-bs-theme="dark"] .lib-cmt-name,
+[data-bs-theme="dark"] .lib-cmt-text,
+[data-bs-theme="dark"] .lib-pill-input,
+[data-bs-theme="dark"] .lib-review-name,
+[data-bs-theme="dark"] .lib-review-text { color: var(--us-text); }
+[data-bs-theme="dark"] .lib-cmt-meta,
+[data-bs-theme="dark"] .lib-cmt-action,
+[data-bs-theme="dark"] .lib-thread-toggle,
+[data-bs-theme="dark"] .lib-cmt-more,
+[data-bs-theme="dark"] .lib-review-meta,
+[data-bs-theme="dark"] .lib-review-helpful-count,
+[data-bs-theme="dark"] .lib-review-vote,
+[data-bs-theme="dark"] .lib-review-edit,
+[data-bs-theme="dark"] .lib-rating-chip-count { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-cmt-link,
+[data-bs-theme="dark"] .lib-review-edit:hover { color: var(--us-primary); }
+[data-bs-theme="dark"] .lib-cmt-more:hover,
+[data-bs-theme="dark"] .lib-cmt-more[aria-expanded="true"] { background: #2b303b; color: var(--us-text); }
+[data-bs-theme="dark"] .lib-pill-send:disabled { color: #5b6273; }
+[data-bs-theme="dark"] .lib-thread.has-children > .lib-cmt::after,
+[data-bs-theme="dark"] .lib-thread-child::before,
+[data-bs-theme="dark"] .lib-thread-child::after { border-color: #3a4050; }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item { color: var(--us-text); }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:hover,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:focus,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:active { background: rgba(129, 140, 248, 0.16); color: var(--us-primary); }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger { color: #f87171 !important; }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:hover,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:focus,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:active { background: #3a1620; color: #fca5a5 !important; }
+
+/* Đánh giá và hộp "Tất cả đánh giá" */
+[data-bs-theme="dark"] .lib-review-item,
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-rating-filter { border-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-review-item.is-mine,
+[data-bs-theme="dark"] .lib-review-item.is-mine + .lib-review-item { border-top-color: transparent; }
+[data-bs-theme="dark"] .lib-review-item.is-mine { background: rgba(129, 140, 248, 0.1); }
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-review-list .lib-review-item,
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-review-list .lib-review-item:first-child { border-color: var(--us-border); background: #1d212b; }
+[data-bs-theme="dark"] .lib-rating-chip,
+[data-bs-theme="dark"] .lib-vote-btn { border-color: var(--us-border); background: var(--us-surface); color: var(--us-text); }
+[data-bs-theme="dark"] .lib-rating-chip:hover:not(:disabled):not(.active),
+[data-bs-theme="dark"] .lib-vote-btn:hover:not(.active) { border-color: #4a5164; background: #222632; color: var(--us-text); }
+/* Đang chọn: tô đặc chàm đậm để chữ trắng đủ tương phản */
+[data-bs-theme="dark"] .lib-rating-chip.active,
+[data-bs-theme="dark"] .lib-vote-btn.active { border-color: #4f46e5; background: #4f46e5; color: #fff; }
+[data-bs-theme="dark"] .lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
+[data-bs-theme="dark"] .lib-preview-full { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-preview-full:hover { background: #2b303b; color: var(--us-text); }
+[data-bs-theme="dark"] .lib-notice-pill.lib-notice-error { border-color: #7f1d1d; background: #2a1215; color: #fca5a5; }
+
+/* Hàng nút phụ: cùng kiểu phẳng, đổi nền xám sang tông tối */
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn { background: #222632 !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #2b303b !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #3a4050 !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:not(.lib-favorite):not(.btn-outline-danger) { color: var(--us-text) !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:not(.lib-favorite-on) { color: var(--us-text); }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn.btn,
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:hover:not(:disabled) { color: #f472b6; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn.btn { color: #f87171; }

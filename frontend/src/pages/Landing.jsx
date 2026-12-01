@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Button, Col, Container, Row } from 'react-bootstrap';
 import 'aos/dist/aos.css'; // chỉ dùng CSS hiệu ứng; việc kích hoạt tự làm bằng IntersectionObserver
+import BrandText from '../components/BrandText.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const fadeUp = (delay = 0) => ({ 'data-aos': 'fade-up', 'data-aos-delay': delay || undefined });
@@ -69,7 +70,7 @@ export default function Landing() {
           <Row className="align-items-center gy-5">
             <Col lg={6}>
               <h1 id="landing-title" className="landing-hero-title mb-4" {...fadeUp()}>
-                <span className="text-gradient">UniSync</span><br />
+                <BrandText className="text-gradient" /><br />
                 Học cùng nhau, dễ&nbsp;hơn
               </h1>
               <p className="landing-lead mb-4" {...fadeUp(100)}>

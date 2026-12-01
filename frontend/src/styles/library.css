@@ -655,3 +655,6 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail form .btn,
 .library-page.lib-detail .soc-cmt-action-btn { border-radius: 10px; }
 .library-page.lib-detail .soc-more-menu { border-radius: 12px; overflow: hidden; }
+/* Nút ở phần thảo luận cao bằng các nút khác của trang chi tiết, không bị dẹp. */
+.library-page.lib-detail .soc-comment-tree .btn:not(.soc-more-btn),
+.library-page.lib-detail form .btn.btn-sm { min-height: 40px; padding-inline: 18px; font-weight: 600; }

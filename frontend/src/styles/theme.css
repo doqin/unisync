@@ -141,7 +141,12 @@ body { background: var(--us-bg); color: var(--us-text); }
   display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
   background: transparent; border: 2px solid transparent; border-radius: 50%; cursor: pointer;
 }
-.account-toggle:hover, .account-toggle.show { border-color: var(--us-primary); }
+/* Rê chuột: quầng tròn nhạt cùng màu nền với các biểu tượng Tìm kiếm, Thông báo (không dùng viền đậm). */
+.account-toggle { transition: box-shadow 0.2s ease; }
+.account-toggle:hover, .account-toggle.show { box-shadow: 0 0 0 4px var(--us-primary-subtle); }
+.account-toggle:focus-visible { outline: none; border-color: var(--us-primary); }
+/* Biểu tượng chỉ có hình (Tìm kiếm, Thông báo): hiệu ứng rê chuột hình tròn như nút tài khoản. */
+.app-actions .nav-icon-link:not(.nav-icon-link-wide) { border-radius: 50%; }
 
 /* ---------- Thanh điều hướng dưới (dưới 992px, chỉ biểu tượng) ---------- */
 .bottom-nav {

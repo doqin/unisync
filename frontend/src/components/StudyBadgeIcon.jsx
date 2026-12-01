@@ -2,7 +2,7 @@
 //   Bậc 1 đồng (tròn) · bậc 2 bạc (tròn viền kép) · bậc 3 vàng (lục giác) · bậc 4 kim cương (hình sao nhiều cánh).
 //   Tập trung: mầm cây → sách → tia chớp → ngôi sao. Streak: ngọn lửa nhỏ → lửa có lõi → lửa kèm tia lửa → lửa kèm lấp lánh.
 // Chỉ trang trí (aria-hidden): tên truy cập do StudyBadge đảm nhiệm.
-import { useId } from 'react';
+import { memo } from 'react';
 
 // light/base: nền huy chương (dốc dọc); dark: viền; glyph: hình bên trong. Cặp base–glyph đạt tương phản ≥ 3:1.
 const PALETTE = {
@@ -84,9 +84,9 @@ function Medallion({ tier, fill, stroke }) {
   return <circle cx="16" cy="16" r="14.2" fill={fill} stroke={stroke} strokeWidth="1.4" />;
 }
 
-/** @param {{ badgeKey: string, tier: number, size?: number, locked?: boolean, className?: string }} props */
-export default function StudyBadgeIcon({ badgeKey, tier, size = 24, locked = false, className = '' }) {
-  const gradId = useId();
+/** Dựng một lần cho mỗi tổ hợp (huy hiệu, bậc, khóa, cỡ). Gradient dùng id cố định theo tổ hợp, không theo từng lần hiển thị. */
+function buildIcon(badgeKey, tier, size, locked, className) {
+  const gradId = `sbg-${badgeKey}-${tier}-${locked ? 'locked' : 'on'}`; // trùng id giữa các bản sao giống hệt nhau là vô hại
   const colors = locked ? PALETTE.locked : (PALETTE[tier] ?? PALETTE[1]);
   const glyph = GLYPHS[badgeKey];
   return (
@@ -103,3 +103,18 @@ export default function StudyBadgeIcon({ badgeKey, tier, size = 24, locked = fal
     </svg>
   );
 }
+
+const cache = new Map(); // khóa tổ hợp → phần tử React đã dựng (tập hữu hạn: 8 huy hiệu × khóa × vài cỡ)
+
+/** @param {{ badgeKey: string, tier: number, size?: number, locked?: boolean, className?: string }} props */
+function StudyBadgeIcon({ badgeKey, tier, size = 24, locked = false, className = '' }) {
+  const id = `${badgeKey}|${tier}|${size}|${locked}|${className}`;
+  let icon = cache.get(id);
+  if (!icon) {
+    icon = buildIcon(badgeKey, tier, size, locked, className);
+    cache.set(id, icon);
+  }
+  return icon;
+}
+
+export default memo(StudyBadgeIcon);

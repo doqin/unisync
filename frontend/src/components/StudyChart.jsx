@@ -1,9 +1,11 @@
 // Biểu đồ thời gian học theo ngày trong 7/30 ngày gần nhất (FR-STU-06) – phụ trách: Minh Trọng.
-import { useEffect, useMemo, useState } from 'react';
-import { Button, ButtonGroup, Card, Table } from 'react-bootstrap';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, ButtonGroup, Card } from 'react-bootstrap';
 import { BarController, BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
+import StudyTable from './StudyTable.jsx';
 import { formatDay, formatFullDay, minutesAxis } from '../lib/studyChart.js';
+import { busiestDay } from '../lib/studyStats.js';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { formatMinutes } from '../lib/time.js';
 
@@ -12,15 +14,35 @@ ChartJS.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip)
 
 const RANGES = [7, 30];
 
-// Canvas không hiểu biến CSS nên phải đọc giá trị thật từ theme.css.
+// Canvas không hiểu biến CSS nên phải đọc giá trị thật từ theme.css và study.css.
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const readPalette = () => ({
-  text: cssVar('--us-text-muted'), border: cssVar('--us-border'), bar: cssVar('--us-primary'), barHover: cssVar('--us-primary-active'),
+  text: cssVar('--us-text-muted'), border: cssVar('--us-border'), bar: cssVar('--study-bar'),
+  barToday: cssVar('--study-bar-today'), barHover: cssVar('--us-primary-active'),
 });
+
+const GROW_MS = 800; // mỗi cột nhô lên trong ngần này
+const STAGGER_MS = 400; // cột cuối bắt đầu sau cột đầu ngần này, dù là 7 hay 30 cột
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** true từ lần đầu khung hiện ra trên màn hình: trên điện thoại biểu đồ nằm dưới, vẽ sớm thì không ai thấy hiệu ứng. */
+function useSeen(ref) {
+  const [seen, setSeen] = useState(() => prefersReducedMotion() || !('IntersectionObserver' in window));
+  useEffect(() => {
+    if (seen) return undefined;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), { threshold: 0.3 });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref, seen]);
+  return seen;
+}
 
 /** @param {{ days: { date: string, minutes: number, sessions: number }[], summary: string }} props */
 function DailyBars({ days, summary }) {
+  const frame = useRef(null);
+  const seen = useSeen(frame);
   // Màu đọc một lần từ CSS; đổi sáng/tối thì đọc lại để biểu đồ đổi màu theo.
   const { resolved } = useTheme();
   const [palette, setPalette] = useState(() => readPalette());
@@ -35,7 +57,8 @@ function DailyBars({ days, summary }) {
         labels: days.map((d) => formatDay(d.date)),
         datasets: [{
           data: days.map((d) => d.minutes),
-          backgroundColor: palette.bar,
+          // Ngày cuối luôn là hôm nay.
+          backgroundColor: days.map((_, i) => (i === days.length - 1 ? palette.barToday : palette.bar)),
           hoverBackgroundColor: palette.barHover,
           maxBarThickness: 24,
           borderRadius: { topLeft: 4, topRight: 4 },
@@ -44,8 +67,14 @@ function DailyBars({ days, summary }) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        // Đổi 7/30 ngày thì Chart.js dùng lại cột cũ và cho trượt ngang: giữa chừng cột nằm sai ngày.
-        animation: false,
+        // Cột nhô từ dưới lên, lần lượt từ trái sang phải. Chỉ dữ liệu mới có độ trễ; rê chuột và tooltip thì không.
+        animation: prefersReducedMotion() ? false : {
+          duration: GROW_MS,
+          easing: 'easeOutCubic',
+          delay: ({ type, mode, dataIndex }) =>
+            (type === 'data' && mode === 'default' ? (dataIndex / days.length) * STAGGER_MS : 0),
+        },
+        animations: { colors: false }, // rê chuột hoặc đổi sáng/tối thì đổi màu ngay
         // Rê vào bất kỳ đâu trong cột ngày là hiện số, không cần trúng thanh (thanh có thể rất thấp).
         interaction: { mode: 'index', intersect: false },
         scales: {
@@ -68,7 +97,8 @@ function DailyBars({ days, summary }) {
             titleFont: font,
             bodyFont: font,
             callbacks: {
-              title: ([item]) => formatFullDay(days[item.dataIndex].date),
+              title: ([{ dataIndex }]) =>
+                `${formatFullDay(days[dataIndex].date)}${dataIndex === days.length - 1 ? ' (hôm nay)' : ''}`,
               label: ({ dataIndex }) => `${formatMinutes(days[dataIndex].minutes)} · ${days[dataIndex].sessions} phiên`,
             },
           },
@@ -78,8 +108,9 @@ function DailyBars({ days, summary }) {
   }, [days, palette]);
 
   return (
-    <div className="study-chart">
-      <Chart type="bar" data={data} options={options} role="img" aria-label={summary} />
+    <div ref={frame} className="study-chart" role="img" aria-label={summary}>
+      {/* `key`: đổi 7/30 ngày thì tạo biểu đồ mới. Dùng lại cột cũ sẽ bị trượt ngang, giữa chừng cột nằm sai ngày. */}
+      {seen && <Chart key={days.length} type="bar" data={data} options={options} />}
     </div>
   );
 }
@@ -90,9 +121,11 @@ export default function StudyChart({ daily }) {
   const days = useMemo(() => daily.slice(-range), [daily, range]);
   const total = days.reduce((sum, d) => sum + d.minutes, 0);
   const summary = `Tổng ${formatMinutes(total)} trong ${range} ngày gần nhất`;
+  const busiest = busiestDay(days);
+  const today = days.at(-1);
 
   return (
-    <section aria-labelledby="study-chart-title">
+    <Card body as="section" aria-labelledby="study-chart-title">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 id="study-chart-title" className="h5 mb-0">Thời gian học theo ngày</h2>
         <ButtonGroup aria-label="Khoảng thời gian">
@@ -104,31 +137,23 @@ export default function StudyChart({ daily }) {
           ))}
         </ButtonGroup>
       </div>
-      <Card body>
-        {total === 0 ? (
-          <p className="text-body-secondary text-center py-5 mb-0">Chưa có phiên nào trong {range} ngày gần nhất.</p>
-        ) : (
-          <>
-            <p className="text-body-secondary">{summary}</p>
-            <DailyBars days={days} summary={`Biểu đồ cột. ${summary}. Số liệu từng ngày có trong bảng bên dưới.`} />
-            <details className="mt-3">
-              <summary>Xem bảng số liệu</summary>
-              <Table size="sm" responsive className="study-table mt-2 mb-0">
-                <thead><tr><th scope="col">Ngày</th><th scope="col">Thời gian</th><th scope="col">Số phiên</th></tr></thead>
-                <tbody>
-                  {[...days].reverse().map((d) => (
-                    <tr key={d.date}>
-                      <th scope="row" className="fw-normal">{formatFullDay(d.date)}</th>
-                      <td>{formatMinutes(d.minutes)}</td>
-                      <td>{d.sessions}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </details>
-          </>
-        )}
-      </Card>
-    </section>
+      {total === 0 ? (
+        <p className="text-body-secondary text-center py-5 mb-0">Chưa có phiên nào trong {range} ngày gần nhất.</p>
+      ) : (
+        <>
+          <p className="text-body-secondary mb-2">
+            {summary}. Học nhiều nhất: {formatFullDay(busiest.date)} ({formatMinutes(busiest.minutes)}).
+          </p>
+          {today.minutes > 0 && (
+            <ul className="study-legend">
+              <li className="is-today">Hôm nay</li>
+              <li>Các ngày khác</li>
+            </ul>
+          )}
+          <DailyBars days={days} summary={`Biểu đồ cột. ${summary}. Số liệu từng ngày có trong bảng bên dưới.`} />
+          <StudyTable days={days} />
+        </>
+      )}
+    </Card>
   );
 }

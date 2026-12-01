@@ -150,6 +150,7 @@
 [data-bs-theme="dark"] .lib-subject-pill { background: rgba(129, 140, 248, 0.14); }
 
 /* ---------- study.css / library.css (phần mới) ---------- */
+:root[data-bs-theme="dark"] { --study-bar: #5b53dd; --study-bar-today: #858ff9; --study-flame: #fb923c; }
 [data-bs-theme="dark"] .study-timer-short_break { --study-accent: #2dd4bf; --study-accent-subtle: #0f2f2c; }
 [data-bs-theme="dark"] .study-timer-long_break { --study-accent: #60a5fa; --study-accent-subtle: #14233f; }
 [data-bs-theme="dark"] .lib-comment { border-top-color: var(--us-border); }

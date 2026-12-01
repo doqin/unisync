@@ -21,6 +21,10 @@ const PATHS = {
   check: <><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></>,
   alert: <><circle cx="12" cy="12" r="10" /><path d="M12 7v6" /><path d="M12 17h.01" /></>,
   close: <><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>,
+  // Mũi tên mở/đóng, dấu tích không có vòng tròn (đặt trong ô đã có nền) và ngọn lửa (streak).
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  flame: <path d="M12 2.5c.6 3.2 2.1 5 3.8 6.7 1.5 1.5 2.7 3.3 2.7 5.8a6.5 6.5 0 0 1-13 0c0-2 .8-3.6 2-4.8.3 1.7 1.1 2.8 2.4 3.3-.6-3.9.1-7.8 2.1-11z" />,
 };
 
 /** @param {{ name: keyof typeof PATHS, size?: number, className?: string }} props */

@@ -78,8 +78,7 @@ export default function Layout() {
   }, [pathname]);
 
   useEffect(() => {
-    // Hai ngưỡng: menu thu nhỏ làm trang ngắn lại, nếu chỉ dùng một ngưỡng thì trang ngắn bị bật qua bật lại (rung).
-    const onScroll = () => setScrolled((was) => window.scrollY > (was ? 4 : 48));
+    const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
     const onScrollTop = () => setShowTop(window.scrollY > 400);
     onScrollTop();

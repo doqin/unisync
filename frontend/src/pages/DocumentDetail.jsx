@@ -621,7 +621,7 @@ export default function DocumentDetail() {
                       <ActionIcon name="heart" filled={doc.is_favorite} />
                       Yêu thích
                     </Button>
-                    <Button variant="outline-secondary" className="lib-action lib-action-sm" onClick={copyLink} disabled={busy !== ''}>
+                    <Button variant="outline-secondary" className="lib-action lib-action-sm lib-share" onClick={copyLink} disabled={busy !== ''}>
                       <ActionIcon name="link" />
                       Chia sẻ
                     </Button>

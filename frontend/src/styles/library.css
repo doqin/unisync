@@ -944,3 +944,7 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn.btn,
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:hover:not(:disabled) { color: #f472b6; }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn.btn { color: #f87171; }
+
+/* Chia sẻ: rê chuột thì chữ và icon chuyển tím (màu chính). */
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--bs-primary) !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--us-primary) !important; }

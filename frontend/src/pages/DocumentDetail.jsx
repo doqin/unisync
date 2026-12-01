@@ -448,29 +448,19 @@ export default function DocumentDetail() {
             <Form className="lib-my-rating" onSubmit={rate}>
               <div className="lib-my-rating-label">{editingReview ? 'Sửa đánh giá của bạn' : 'Đánh giá của bạn'}</div>
               <div className="d-flex align-items-center flex-wrap gap-2">
-                <StarRating value={review.stars} onChange={(stars) => setReview((r) => ({ ...r, stars }))} label="Chọn số sao (bắt buộc)" />
+                <StarRating value={review.stars} onChange={(stars) => setReview((r) => ({ ...r, stars }))} label="Đánh giá của bạn" />
                 <Form.Control className="lib-review-input" value={review.comment} maxLength={500}
                   onChange={(e) => setReview((r) => ({ ...r, comment: e.target.value }))}
-                  placeholder="Nhận xét (không bắt buộc)…" aria-label="Nhận xét, không bắt buộc"
-                  aria-describedby="rating-hint" />
+                  placeholder="Viết nhận xét của bạn tại đây…" aria-label="Nhận xét của bạn" />
                 {editingReview && (
                   <Button variant="outline-secondary" className="lib-action lib-action-soft px-3"
                     onClick={() => setEditingReview(false)}>
                     Hủy
                   </Button>
                 )}
-                {/* Nút mờ kèm chú thích (bọc ngoài vì nút bị vô hiệu không nhận chuột). */}
-                <span className="d-inline-flex" title={review.stars ? undefined : 'Chọn số sao trước khi gửi'}>
-                  <Button type="submit" className="lib-action px-3" disabled={!review.stars}
-                    style={review.stars ? undefined : { pointerEvents: 'none' }}>
-                    {editingReview ? 'Lưu' : 'Gửi đánh giá'}
-                  </Button>
-                </span>
-              </div>
-              <div id="rating-hint" className={`lib-rating-hint ${review.stars ? '' : 'is-todo'}`}>
-                {review.stars
-                  ? `Bạn chọn ${review.stars} sao. Nhận xét không bắt buộc, để trống vẫn gửi được.`
-                  : 'Chọn số sao để gửi đánh giá. Nhận xét không bắt buộc.'}
+                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>
+                  {editingReview ? 'Lưu' : 'Gửi đánh giá'}
+                </Button>
               </div>
             </Form>
             )}

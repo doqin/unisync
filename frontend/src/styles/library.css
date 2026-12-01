@@ -738,7 +738,3 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-cmt-dropdown .dropdown-item.text-danger:active { background: #fff1f2; color: #b91c1c !important; }
 /* Lỗi ở phần thảo luận: cùng kiểu viên thông báo, nằm ngay dưới ô nhập. */
 .lib-cmt-error { margin: -6px 0 16px; border-radius: 12px; font-size: 0.875rem; }
-
-/* Dòng hướng dẫn dưới ô đánh giá: chưa chọn sao thì nhắc bằng màu chính. */
-.lib-rating-hint { margin-top: 8px; font-size: 0.78rem; color: #64748b; }
-.lib-rating-hint.is-todo { color: var(--bs-primary); font-weight: 500; }

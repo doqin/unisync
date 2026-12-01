@@ -243,7 +243,21 @@ export default function DocComments({ documentId }) {
           </div>
         </div>
 
-        {err && <Alert variant="danger" className="py-2" dismissible onClose={() => setErr('')}>{err}</Alert>}
+        {err && (
+          <div className="lib-notice-pill lib-notice-error lib-cmt-error" role="alert">
+            <span className="lib-notice-icon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                <path d="M12 7v6M12 17h.01" />
+              </svg>
+            </span>
+            <span className="flex-grow-1">{err}</span>
+            <button type="button" className="lib-notice-close" onClick={() => setErr('')} aria-label="Đóng thông báo lỗi">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+        )}
         {loadErr && (
           <Alert variant="danger" className="d-flex align-items-center justify-content-between gap-2 py-2">
             <span>Không tải được thảo luận: {loadErr}</span>

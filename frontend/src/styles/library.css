@@ -736,3 +736,5 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-cmt-dropdown .dropdown-item.text-danger:hover,
 .lib-cmt-dropdown .dropdown-item.text-danger:focus,
 .lib-cmt-dropdown .dropdown-item.text-danger:active { background: #fff1f2; color: #b91c1c !important; }
+/* Lỗi ở phần thảo luận: cùng kiểu viên thông báo, nằm ngay dưới ô nhập. */
+.lib-cmt-error { margin: -6px 0 16px; border-radius: 12px; font-size: 0.875rem; }

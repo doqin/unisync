@@ -717,3 +717,20 @@ test('comments: trả lời gắn vào bình luận gốc (một cấp); bình l
   assert.equal((await say(other.id, { content: 'lạc', parent_id: root.id })).status, 404);
   assert.equal((await say(doc.id, { content: 'a', parent_id: 'sai' })).status, 400);
 });
+
+test('comments: CSDL chưa có cột parent_id → 503 kèm lời nhắn rõ ràng', async () => {
+  const doc = ownDoc();
+  const root = { id: randomUUID(), document_id: doc.id, author_id: OTHER, content: 'gốc', created_at: '2026-11-01T00:00:00Z' };
+  sb.tables.document_comments.push(root);
+  const from = sb.from;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t !== 'document_comments') return q;
+    const insert = q.insert;
+    q.insert = (r) => { insert(r); q.single = async () => ({ data: null, error: { code: 'PGRST204', message: 'no parent_id' } }); return q; };
+    return q;
+  };
+  const res = await send('POST', `/${doc.id}/comments`, { content: 'trả lời', parent_id: root.id });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /trả lời chưa sẵn sàng/);
+});

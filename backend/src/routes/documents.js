@@ -514,6 +514,10 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         row.parent_id = parent.parent_id ?? parent.id;
       }
       const { data, error } = await sb.from('document_comments').insert(row).select('*').single();
+      // CSDL chưa có cột parent_id (chưa chạy migration 0013): báo rõ thay vì "Lỗi máy chủ".
+      if (error && row.parent_id && ['42703', 'PGRST204'].includes(error.code)) {
+        throw new HttpError(503, 'Tính năng trả lời chưa sẵn sàng, hệ thống đang cập nhật. Bạn vẫn bình luận bình thường được.');
+      }
       if (error) throw error;
       const authors = await loadSignedAuthors(sb, [req.user.id]);
       res.status(201).json({ ...data, author: authors.get(req.user.id) ?? null });

@@ -430,33 +430,16 @@ export default function DocumentDetail() {
             {doc.description ? <p className="text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{doc.description}</p>
               : <p className="text-muted fst-italic mb-0">Không có mô tả.</p>}
             <hr className="my-4" />
-            {doc.rating_count ? (
-              <div className="lib-rating-summary mb-3">
-                <div className="lib-rating-score">
-                  <div className="lib-rating-big">{doc.rating_avg.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}</div>
+            <div className="d-flex align-items-center gap-2 flex-wrap mb-3">
+              <span className="fw-bold">Đánh giá trung bình:</span>
+              {doc.rating_count ? (
+                <>
+                  <span className="fs-5 fw-bold">{doc.rating_avg.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}/5</span>
                   <StarRating value={doc.rating_avg} />
-                  <div className="small text-muted mt-1">{doc.rating_count} lượt đánh giá</div>
-                </div>
-                {doc.rating_dist && (
-                  <ul className="lib-rating-bars list-unstyled mb-0" aria-label="Phân bố số sao">
-                    {[5, 4, 3, 2, 1].map((n) => {
-                      const count = doc.rating_dist[n] ?? 0;
-                      return (
-                        <li key={n} aria-label={`${n} sao: ${count} lượt`}>
-                          <span className="lib-rating-bar-label" aria-hidden="true">{n}★</span>
-                          <span className="lib-rating-bar" aria-hidden="true">
-                            <span style={{ width: `${(count / doc.rating_count) * 100}%` }} />
-                          </span>
-                          <span className="lib-rating-bar-count" aria-hidden="true">{count}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <p className="text-muted mb-3">Chưa có đánh giá. Hãy là người đầu tiên đánh giá tài liệu này.</p>
-            )}
+                  <span className="text-muted">({doc.rating_count} lượt đánh giá)</span>
+                </>
+              ) : <span className="text-muted">Chưa có đánh giá</span>}
+            </div>
             {(!doc.my_rating || editingReview) && (
             <Form className="lib-my-rating" onSubmit={rate}>
               <div className="lib-my-rating-label">{editingReview ? 'Sửa đánh giá của bạn' : 'Đánh giá của bạn'}</div>

@@ -26,7 +26,7 @@ const METRIC = { focus: (p) => p.focus_minutes_30d, streak: (p) => p.current_str
 /** Dạng công khai gắn vào tác giả / hồ sơ; null nếu khóa không có trong danh mục. */
 export const publicBadge = (key) => {
   const b = BY_KEY.get(key);
-  return b ? { key: b.key, track: b.track, tier: b.tier, label: b.label } : null;
+  return b ? { key: b.key, track: b.track, tier: b.tier, label: b.label, description: b.description } : null;
 };
 
 /** Hai chỉ số quyết định huy hiệu. `sessions` chỉ cần phủ BADGE_WINDOW_DAYS ngày gần nhất. */

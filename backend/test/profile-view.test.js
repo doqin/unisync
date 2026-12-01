@@ -162,7 +162,9 @@ test('hồ sơ: huy hiệu học tập đang giữ; không có phiên gần đâ
     id: randomUUID(), user_id: AUTHOR, started_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), duration_minutes: 60,
   });
   const { body } = await get(`/${AUTHOR}`);
-  assert.deepEqual(body.badge, { key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động' });
+  assert.deepEqual(body.badge, {
+    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
+  });
   assert.deepEqual(body.badges.map((b) => b.key), ['focus_60']);
   const lone = (await get(`/${LONER}`)).body;
   assert.equal(lone.badge, null);

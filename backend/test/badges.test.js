@@ -48,7 +48,9 @@ test('huy hiệu hiển thị: bậc cao nhất; bằng bậc thì theo danh m�
   assert.deepEqual(featuredBadge(['focus_600', 'streak_7']), publicBadge('focus_600'));
   assert.deepEqual(featuredBadge(['focus_60', 'streak_3']), publicBadge('focus_60'));
   assert.equal(featuredBadge(['xyz']), null);
-  assert.deepEqual(publicBadge('focus_60'), { key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động' });
+  assert.deepEqual(publicBadge('focus_60'), {
+    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
+  });
 });
 
 /** Supabase giả cho study_sessions: đủ select/in/gte/order/range, ghi lại các lần phân trang. */

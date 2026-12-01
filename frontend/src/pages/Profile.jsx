@@ -192,7 +192,7 @@ export default function Profile() {
                   <EduMark />
                   {profile.badges?.length > 0 && (
                     <ul className="list-unstyled d-flex flex-wrap gap-2 my-2" aria-label="Huy hiệu học tập">
-                      {profile.badges.map((b) => <li key={b.key}><StudyBadge badge={b} /></li>)}
+                      {profile.badges.map((b) => <li key={b.key}><StudyBadge badge={b} showLabel /></li>)}
                     </ul>
                   )}
                   <p className="profile-stats">

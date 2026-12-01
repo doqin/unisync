@@ -1048,7 +1048,9 @@ test('Huy hiệu học tập: tác giả có phiên gần đây được gắn a
     id: randomUUID(), user_id: ALICE, started_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), duration_minutes: 60,
   });
   const alice = await req('POST', '/posts', { user: ALICE, body: { content: 'Bài có huy hiệu' } });
-  assert.deepEqual(alice.body.author.badge, { key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động' });
+  assert.deepEqual(alice.body.author.badge, {
+    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
+  });
   const bob = await req('POST', '/posts', { user: BOB, body: { content: 'Bài không huy hiệu' } });
   assert.equal(bob.body.author.badge, null);
   const comment = await req('POST', `/posts/${alice.body.id}/comments`, { user: ALICE, body: { content: 'Bình luận' } });

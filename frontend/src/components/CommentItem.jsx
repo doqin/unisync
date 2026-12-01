@@ -62,7 +62,7 @@ export default function CommentItem({
               <Link to={`/u/${authorId}`} className="fw-semibold text-reset text-decoration-none text-break me-2">
                 {authorName}
               </Link>
-              {comment.author?.badge && <span className="me-2"><StudyBadge badge={comment.author.badge} compact /></span>}
+              {comment.author?.badge && <span className="me-2"><StudyBadge badge={comment.author.badge} /></span>}
               <time
                 dateTime={comment.created_at}
                 title={formatFullDateTime(comment.created_at)}

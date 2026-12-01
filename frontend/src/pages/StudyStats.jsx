@@ -96,7 +96,7 @@ export default function StudyStats() {
               {stats.badges.map((b) => (
                 <Col as="li" xs={12} sm={6} md={3} key={b.key}>
                   <Card body className="h-100">
-                    {b.earned ? <StudyBadge badge={b} /> : <span className="study-badge study-badge--locked">{b.label}</span>}
+                    {b.earned ? <StudyBadge badge={b} showLabel /> : <span className="study-badge study-badge--locked">{b.label}</span>}
                     <div className="small text-body-secondary mt-2">{b.description}</div>
                     <div className="small mt-1">{b.earned ? 'Đang giữ' : `Còn ${remaining(b, stats.badge_progress)}`}</div>
                   </Card>

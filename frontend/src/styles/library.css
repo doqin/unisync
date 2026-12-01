@@ -840,5 +840,5 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-rating-chip.active,
 .lib-vote-btn.active { border-color: var(--bs-primary); background: var(--bs-primary); color: #fff; }
 .lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
-/* Danh sách hiện vừa khoảng 3 đánh giá (mỗi cái cao ~110px), nhiều hơn thì cuộn. */
-.lib-all-ratings-scroll { max-height: 340px; }
+/* Danh sách cao cố định ~3 đánh giá: lọc ra ít hay nhiều hộp vẫn giữ nguyên cỡ; màn hình thấp thì co lại. */
+.lib-all-ratings-scroll { flex: 0 1 auto; height: 340px; }

@@ -644,3 +644,14 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 }
 .lib-notice-close:hover { opacity: 1; background: rgba(225, 29, 72, 0.1); }
 .lib-notice-close:focus-visible { outline: 2px solid #e11d48; outline-offset: 1px; }
+
+/* Thảo luận: bo góc theo các khối khác của trang chi tiết (khung và ô nhập 12px, nút 10px). */
+.library-page.lib-detail .soc-comment-bubble,
+.library-page.lib-detail .soc-inline-reply,
+.library-page.lib-detail .alert,
+.library-page.lib-detail textarea.form-control,
+.library-page.lib-detail .lib-review-input { border-radius: 12px; }
+.library-page.lib-detail .soc-comment-tree .btn,
+.library-page.lib-detail form .btn,
+.library-page.lib-detail .soc-cmt-action-btn { border-radius: 10px; }
+.library-page.lib-detail .soc-more-menu { border-radius: 12px; overflow: hidden; }

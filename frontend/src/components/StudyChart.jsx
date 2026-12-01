@@ -1,9 +1,10 @@
 // Biểu đồ thời gian học theo ngày trong 7/30 ngày gần nhất (FR-STU-06) – phụ trách: Minh Trọng.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, ButtonGroup, Card, Table } from 'react-bootstrap';
 import { BarController, BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
 import { Chart } from 'react-chartjs-2';
 import { formatDay, formatFullDay, minutesAxis } from '../lib/studyChart.js';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { formatMinutes } from '../lib/time.js';
 
 // Chỉ đăng ký phần cần dùng để gói tải về nhỏ hơn.
@@ -14,19 +15,28 @@ const RANGES = [7, 30];
 // Canvas không hiểu biến CSS nên phải đọc giá trị thật từ theme.css.
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+const readPalette = () => ({
+  text: cssVar('--us-text-muted'), border: cssVar('--us-border'), bar: cssVar('--us-primary'), barHover: cssVar('--us-primary-active'),
+});
+
 /** @param {{ days: { date: string, minutes: number, sessions: number }[], summary: string }} props */
 function DailyBars({ days, summary }) {
+  // Màu đọc một lần từ CSS; đổi sáng/tối thì đọc lại để biểu đồ đổi màu theo.
+  const { resolved } = useTheme();
+  const [palette, setPalette] = useState(() => readPalette());
+  useEffect(() => { setPalette(readPalette()); }, [resolved]);
+
   const { data, options } = useMemo(() => {
     const axis = minutesAxis(Math.max(...days.map((d) => d.minutes)));
-    const text = cssVar('--us-text-muted');
+    const text = palette.text;
     const font = { family: cssVar('--bs-body-font-family') };
     return {
       data: {
         labels: days.map((d) => formatDay(d.date)),
         datasets: [{
           data: days.map((d) => d.minutes),
-          backgroundColor: cssVar('--us-primary'),
-          hoverBackgroundColor: cssVar('--us-primary-active'),
+          backgroundColor: palette.bar,
+          hoverBackgroundColor: palette.barHover,
           maxBarThickness: 24,
           borderRadius: { topLeft: 4, topRight: 4 },
         }],
@@ -41,13 +51,13 @@ function DailyBars({ days, summary }) {
         scales: {
           x: {
             grid: { display: false },
-            border: { color: cssVar('--us-border') },
+            border: { color: palette.border },
             ticks: { color: text, font, maxRotation: 0, autoSkipPadding: 12 },
           },
           y: {
             min: 0,
             max: axis.max,
-            grid: { color: cssVar('--us-border') },
+            grid: { color: palette.border },
             border: { display: false },
             ticks: { color: text, font, stepSize: axis.step, callback: axis.format },
           },
@@ -65,7 +75,7 @@ function DailyBars({ days, summary }) {
         },
       },
     };
-  }, [days]);
+  }, [days, palette]);
 
   return (
     <div className="study-chart">

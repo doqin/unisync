@@ -148,3 +148,12 @@
 [data-bs-theme="dark"] .library-page .lib-panel { border-color: var(--us-border); }
 [data-bs-theme="dark"] .lib-my-rating { border-color: var(--us-border); background: #12151c; }
 [data-bs-theme="dark"] .lib-subject-pill { background: rgba(129, 140, 248, 0.14); }
+
+/* ---------- study.css / library.css (phần mới) ---------- */
+[data-bs-theme="dark"] .study-timer-short_break { --study-accent: #2dd4bf; --study-accent-subtle: #0f2f2c; }
+[data-bs-theme="dark"] .study-timer-long_break { --study-accent: #60a5fa; --study-accent-subtle: #14233f; }
+[data-bs-theme="dark"] .lib-comment { border-top-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-comment:first-child { border-top: 0; }
+[data-bs-theme="dark"] .library-page .lib-favorite-on:hover:not(:disabled) { color: #fb7185; border-color: #7f2a3d; background: #3a1620; }
+[data-bs-theme="dark"] .lib-related { border-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-related:hover { border-color: #4f46e5; background: #1f2230; }

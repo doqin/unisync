@@ -1,7 +1,7 @@
 // Giao diện sáng/tối: người dùng chọn "system" (theo hệ điều hành, mặc định), "light" hoặc "dark".
 // Lựa chọn lưu ở localStorage (chỉ là sở thích hiển thị của trình duyệt, không cần lưu lên máy chủ).
 // Kết quả áp lên <html data-bs-theme="…">; script nội tuyến trong index.html làm cùng việc này trước khi vẽ để không bị nháy sáng.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 const KEY = 'unisync-theme';
 const MODES = ['system', 'light', 'dark'];
@@ -32,7 +32,8 @@ export function ThemeProvider({ children }) {
 
   const resolved = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
 
-  useEffect(() => {
+  // Layout effect: chạy trước mọi useEffect của component con, nên con đọc biến CSS (vd. biểu đồ canvas) sẽ thấy giá trị mới.
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-bs-theme', resolved);
   }, [resolved]);
 

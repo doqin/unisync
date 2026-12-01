@@ -610,3 +610,9 @@ html:has(.library-page) { scrollbar-gutter: stable; }
   .library-page.lib-detail .lib-action-sm { padding-block: 6px; font-size: 0.75rem; }
   .lib-detail .lib-action svg { width: 15px; height: 15px; }
 }
+
+/* Nút phụ ở cột phải: cùng viền nhạt cho cân với nút "Xem trước" và "Yêu thích". */
+.library-page.lib-detail .lib-action-sm.btn-outline-secondary { border-color: #e2e8f0; color: #1e293b; background: #fff; }
+.library-page.lib-detail .lib-action-sm.btn-outline-secondary:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { border-color: #fecdd3; background: #fff1f2; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #fff; border-color: #dc3545; background: #dc3545; }

@@ -78,7 +78,7 @@ export default function DocumentDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
-  const [related, setRelated] = useState([]); // tài liệu khác cùng môn
+  const [related, setRelated] = useState(null); // tài liệu khác cùng môn
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
@@ -160,6 +160,7 @@ export default function DocumentDetail() {
   useEffect(() => {
     if (!doc?.group_id) return undefined;
     let alive = true;
+    setRelated(null); // đang tải: chưa hiện khối
     api(`/documents?group_id=${doc.group_id}&page=1`)
       .then((r) => { if (alive) setRelated(r.items.filter((d) => d.id !== doc.id).slice(0, 4)); })
       .catch(() => alive && setRelated([]));
@@ -525,9 +526,10 @@ export default function DocumentDetail() {
                 </Card.Body>
               </Card>
             )}
-            {related.length > 0 && (
+            {related && (
               <section className="card lib-panel p-3 mb-3" aria-label="Tài liệu liên quan">
                 <h2 className="h6 fw-bold mb-3">Tài liệu liên quan</h2>
+                {related.length === 0 && <p className="small text-muted mb-0">Chưa có tài liệu khác cùng môn.</p>}
                 <div className="d-grid gap-2">
                   {related.map((d) => (
                     <Link key={d.id} to={`/library/${d.id}`} className="lib-related">

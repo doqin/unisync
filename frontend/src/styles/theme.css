@@ -6,7 +6,6 @@
   --us-primary-active: #3730a3;
   --us-primary-subtle: #eef2ff;
   --us-primary-to: #9333ea;
-  --us-gradient: linear-gradient(90deg, var(--us-primary), var(--us-primary-to));
   --us-bg: #f8f9fb;
   --us-surface: #ffffff;
   --us-border: #e3e6ec;
@@ -172,45 +171,11 @@ body { background: var(--us-bg); color: var(--us-text); }
 
 /* ---------- Trang giới thiệu (Landing) ---------- */
 .landing-page { background: #f6f7ff; }
-.landing-hero { background: linear-gradient(180deg, var(--us-primary-subtle) 0%, #f6f7ff 100%); }
-
-.text-gradient {
-  background: var(--us-gradient); -webkit-background-clip: text; background-clip: text;
-  color: transparent; -webkit-text-fill-color: transparent;
-}
-@media (forced-colors: active) {
-  .text-gradient { background: none; color: inherit; -webkit-text-fill-color: currentColor; }
-}
+.landing-hero { background: var(--us-primary-subtle); }
 
 /* Nút lớn ở Landing: chữ 1,25rem mặc định của Bootstrap hơi to, giữ nguyên chiều cao nút */
 .landing-page .btn-lg { --bs-btn-font-size: 1.0625rem; --bs-btn-padding-y: 0.6rem; }
 
-/* Nút nền màu chuyển: lớp ::before rộng 200%, trượt sang trái khi rê chuột để đổi màu mượt */
-.btn-gradient {
-  --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
-  --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent;
-  --bs-btn-active-border-color: transparent; --bs-btn-border-width: 2px;
-  position: relative; isolation: isolate; overflow: hidden; font-weight: 600;
-}
-.btn-gradient::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 200%;
-  background: linear-gradient(90deg, var(--us-primary), var(--us-primary-to), var(--us-primary));
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.btn-gradient:hover::before, .btn-gradient:focus-visible::before { transform: translateX(-50%); }
-
-/* Nút viền màu chuyển (mẹo padding-box/border-box); rê chuột thì dải màu đảo chiều */
-.btn-gradient-outline {
-  --bs-btn-color: var(--us-primary); --bs-btn-hover-color: var(--us-primary-to);
-  --bs-btn-active-color: var(--us-primary-to); --bs-btn-border-width: 2px;
-  border-color: transparent !important; font-weight: 600;
-  background: linear-gradient(var(--us-surface), var(--us-surface)) padding-box,
-    linear-gradient(90deg, var(--us-primary), var(--us-primary-to)) border-box;
-}
-.btn-gradient-outline:hover, .btn-gradient-outline:active {
-  background: linear-gradient(var(--us-surface), var(--us-surface)) padding-box,
-    linear-gradient(270deg, var(--us-primary), var(--us-primary-to)) border-box;
-}
 .landing-hero-title {
   font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem); font-weight: 700; line-height: 1.2;
   letter-spacing: -0.01em; color: var(--us-text);
@@ -239,7 +204,7 @@ body { background: var(--us-bg); color: var(--us-text); }
   position: absolute; inset: 33%; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   padding: 0.5rem; line-height: 1.3;
-  background: radial-gradient(circle at 50% 35%, var(--us-surface) 0%, var(--us-primary-subtle) 100%);
+  background: var(--us-surface);
   border: 1px solid rgba(var(--bs-primary-rgb), 0.25);
   box-shadow: 0 0 0 10px rgba(var(--bs-primary-rgb), 0.06), 0 20px 40px -20px rgba(var(--bs-primary-rgb), 0.45);
 }
@@ -260,9 +225,9 @@ body { background: var(--us-bg); color: var(--us-text); }
 .landing-step-number {
   display: grid; place-items: center;
   width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  background: var(--us-gradient); color: #fff; font-weight: 700; font-size: 1.125rem;
+  background: var(--us-primary); color: #fff; font-weight: 700; font-size: 1.125rem;
 }
-.landing-cta { background: linear-gradient(120deg, var(--us-primary), var(--us-primary-to)); color: #fff; }
+.landing-cta { background: var(--us-primary); color: #fff; }
 .landing-cta .btn-light { color: var(--us-primary-active); font-weight: 600; }
 
 /* Chồng poster ở hero (bố cục theo bhtcnpm.com): thẻ trước 370×420 bên trái, mỗi lớp sau nhỏ dần

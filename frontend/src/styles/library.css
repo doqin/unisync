@@ -588,3 +588,25 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 }
 .lib-related:hover { color: inherit; border-color: #c7d2fe; background: #f8fafc; }
 .lib-related:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+
+/* Trang chi tiết: tỉ lệ gọn (chữ, nút, khoảng cách nhỏ hơn mặc định). Điện thoại giữ cỡ chữ mặc định cho dễ đọc và dễ bấm. */
+@media (min-width: 576px) {
+  .library-page.lib-detail { font-size: 0.875rem; }
+  .lib-detail .btn, .lib-detail .form-control { font-size: 0.85rem; }
+  .lib-detail h2.h6 { font-size: 0.92rem; }
+  .lib-detail .lib-detail-title { font-size: 1.4rem; }
+  .lib-detail .small { font-size: 0.78rem; }
+  .lib-detail .fs-5 { font-size: 1.05rem !important; }
+  .lib-detail .card-body.p-sm-4 { padding: 1.25rem !important; }
+  .lib-detail hr.my-4 { margin-block: 1rem !important; }
+  .lib-detail .lib-type-pill { padding: 3px 8px; font-size: 0.68rem; }
+  .lib-detail .lib-my-rating { padding: 12px 14px; }
+  .lib-detail .lib-my-rating-label { font-size: 0.7rem; }
+  .lib-detail .lib-star-btn { font-size: 1.35rem; }
+  .lib-detail .lib-stars-readonly { font-size: 1.05rem; }
+  .library-page.lib-detail .lib-action { border-radius: 10px; }
+  .library-page.lib-detail .lib-action-main { padding-block: 9px; }
+  .library-page.lib-detail .lib-action-soft { padding-block: 7px; }
+  .library-page.lib-detail .lib-action-sm { padding-block: 6px; font-size: 0.75rem; }
+  .lib-detail .lib-action svg { width: 15px; height: 15px; }
+}

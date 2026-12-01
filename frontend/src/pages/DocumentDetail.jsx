@@ -428,7 +428,7 @@ export default function DocumentDetail() {
   }
 
   return (
-    <Container className="py-4 library-page">
+    <Container className="py-4 library-page lib-detail">
       <BackLink />
       {/* Từ 992px: nội dung và thảo luận bên trái, thao tác, tài liệu liên quan và người đăng bên phải; màn hình nhỏ xếp một cột. */}
       <Row className="g-3 align-items-start">

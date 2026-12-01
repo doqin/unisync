@@ -12,6 +12,7 @@ import { api } from '../lib/api.js';
 
 export default function Settings() {
   const { user, setProfile: syncNavbarProfile } = useAuth();
+  const backTo = user ? `/u/${user.id}` : '/home';
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
 
@@ -24,8 +25,12 @@ export default function Settings() {
   return (
     <Container className="py-4" style={{ maxWidth: 720 }}>
       {/* Về trang vừa đứng (ví dụ trang hồ sơ khi bấm "Sửa hồ sơ"); mở thẳng link thì về hồ sơ của mình. */}
-      <div className="d-flex align-items-center gap-2 mb-4">
-        <BackButton fallback={user ? `/u/${user.id}` : '/home'} iconOnly />
+      {/* Tiêu đề thẳng lề trái với nội dung; từ 768px nút quay lại nằm ngoài lề bên trái tiêu đề,
+          màn hình nhỏ không đủ lề thì nút nằm ngay trước tiêu đề. */}
+      <div className="position-relative d-flex align-items-center gap-2 mb-4">
+        <BackButton fallback={backTo} iconOnly className="d-md-none" />
+        <BackButton fallback={backTo} iconOnly className="d-none d-md-inline-flex"
+          style={{ position: 'absolute', right: '100%', marginRight: '0.5rem' }} />
         <h1 className="h3 mb-0">Cài đặt</h1>
       </div>
       <AsyncState loading={!profile && !error} error={error} onRetry={load} errorTitle="Không tải được hồ sơ">

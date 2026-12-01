@@ -216,13 +216,31 @@ export default function DocumentDetail() {
     const { stars } = review;
     if (!stars) return;
     const seq = ++rateSeq.current;
-    const before = { my_rating: doc.my_rating, my_comment: doc.my_comment };
+    const before = {
+      my_rating: doc.my_rating, my_comment: doc.my_comment,
+      rating_avg: doc.rating_avg, rating_count: doc.rating_count, reviews: doc.reviews,
+    };
     const body = { stars };
     const comment = review.comment.trim();
     // Ô để trống thì giữ nhận xét cũ.
     if (comment) body.comment = comment;
     setErr('');
-    setDoc((d) => ({ ...d, my_rating: stars, my_comment: comment || d.my_comment }));
+    // Tính ngay điểm trung bình, số lượt và nhận xét của mình (đưa lên đầu) để không phải chờ server.
+    setDoc((d) => {
+      const count = d.rating_count ?? 0;
+      const sum = (d.rating_avg ?? 0) * count - (d.my_rating ?? 0) + stars;
+      const nextCount = d.my_rating ? count : count + 1;
+      const myComment = comment || d.my_comment;
+      const others = (d.reviews ?? []).filter((r) => r.user_id !== user.id);
+      const mine = myComment
+        ? [{ user_id: user.id, stars, comment: myComment, author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url } }]
+        : [];
+      return {
+        ...d, my_rating: stars, my_comment: myComment,
+        rating_count: nextCount, rating_avg: Math.round((sum / nextCount) * 10) / 10,
+        reviews: [...mine, ...others],
+      };
+    });
     setReview({ stars, comment: '' }); // gửi xong thì ô nhập trống
     setNotice('Đã ghi nhận đánh giá của bạn');
     try {

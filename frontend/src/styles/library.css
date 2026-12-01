@@ -767,3 +767,21 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite:hover:not(:disabled) { color: #be185d; border-color: #f9a8d4; background: #fdf2f8; box-shadow: 0 4px 12px rgba(219, 39, 119, 0.14); }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger { color: #dc2626; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.14); }
+
+/* Tóm tắt đánh giá: điểm lớn bên trái, biểu đồ phân bố sao bên phải. */
+.lib-rating-summary { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.lib-rating-score { text-align: center; min-width: 110px; }
+.lib-rating-big { font-size: 2.5rem; font-weight: 700; line-height: 1; margin-bottom: 4px; color: #0f172a; }
+.lib-rating-bars { flex: 1 1 220px; max-width: 360px; display: grid; gap: 4px; }
+.lib-rating-bars li { display: grid; grid-template-columns: 28px 1fr 24px; align-items: center; gap: 8px; font-size: 0.78rem; color: #64748b; }
+.lib-rating-bar { height: 8px; border-radius: 999px; background: #eef0f4; overflow: hidden; }
+.lib-rating-bar > span { display: block; height: 100%; border-radius: inherit; background: #f5b301; transition: width 0.3s ease; }
+.lib-rating-bar-count { text-align: right; }
+/* Đánh giá của mình: nhãn "Bạn" và nút Sửa ngay trên dòng. */
+.lib-you-badge { padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.1); }
+.lib-review-edit {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 0; border-radius: 8px;
+  background: transparent; font-size: 0.8rem; font-weight: 600; color: #64748b;
+}
+.lib-review-edit:hover { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); }
+.lib-review-edit:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }

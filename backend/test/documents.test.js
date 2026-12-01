@@ -635,7 +635,7 @@ test('rating: lưu nhận xét; không gửi comment thì giữ, null thì xóa,
   await put({ stars: 4, comment: null });
   body = await detail(doc.id);
   assert.equal(body.my_comment, null);
-  assert.deepEqual(body.reviews, []);
+  assert.equal(body.reviews[0].comment, null); // vẫn hiện đánh giá của mình (chỉ chấm sao)
   assert.equal((await put({ stars: 4, comment: 'x'.repeat(501) })).status, 400);
 });
 
@@ -733,4 +733,21 @@ test('comments: CSDL chưa có cột parent_id → 503 kèm lời nhắn rõ rà
   const res = await send('POST', `/${doc.id}/comments`, { content: 'trả lời', parent_id: root.id });
   assert.equal(res.status, 503);
   assert.match((await res.json()).error, /trả lời chưa sẵn sàng/);
+});
+
+test('rating: chi tiết có phân bố sao; đánh giá của mình (kể cả chỉ chấm sao) đứng đầu; sửa thì có updated_at', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 2, comment: 'tạm', created_at: '2026-11-01T00:00:00Z' });
+  const put = (body) => send('PUT', `/${doc.id}/rating`, body);
+  assert.equal((await put({ stars: 5 })).status, 200);
+  let body = await detail(doc.id);
+  assert.deepEqual(body.rating_dist, { 1: 0, 2: 1, 3: 0, 4: 0, 5: 1 });
+  assert.deepEqual(body.reviews.map((r) => r.user_id), [USER, OTHER]);
+  assert.equal(body.reviews[0].comment, null);
+  assert.equal(body.reviews[0].updated_at, null);
+  await put({ stars: 4, comment: 'ổn' });
+  body = await detail(doc.id);
+  assert.ok(body.reviews[0].updated_at);
+  assert.equal(body.reviews[0].comment, 'ổn');
+  assert.equal(sb.tables.document_ratings.length, 2);
 });

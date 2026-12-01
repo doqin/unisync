@@ -139,14 +139,30 @@ async function loadUploader(sb, userId) {
 }
 
 /** Nhận xét kèm đánh giá, gắn tên và ảnh người viết. */
-async function loadReviews(sb, ratings) {
-  const withText = ratings.filter((x) => x.comment).slice(0, MAX_REVIEWS);
-  if (!withText.length) return [];
-  const authors = await loadSignedAuthors(sb, withText.map((x) => x.user_id));
-  return withText.map((x) => ({
-    user_id: x.user_id, stars: x.stars, comment: x.comment, author: authors.get(x.user_id) ?? null,
+async function loadReviews(sb, ratings, me) {
+  // Đánh giá của chính mình luôn có mặt (kể cả chỉ chấm sao) và đứng đầu; người khác chỉ hiện khi có nhận xét.
+  const at = (x) => x.updated_at ?? x.created_at ?? '';
+  const mine = ratings.filter((x) => x.user_id === me);
+  const others = ratings.filter((x) => x.user_id !== me && x.comment).sort((a, b) => at(b).localeCompare(at(a)));
+  const shown = [...mine, ...others].slice(0, MAX_REVIEWS);
+  if (!shown.length) return [];
+  const authors = await loadSignedAuthors(sb, shown.map((x) => x.user_id));
+  return shown.map((x) => ({
+    user_id: x.user_id, stars: x.stars, comment: x.comment ?? null,
+    created_at: x.created_at ?? null, updated_at: x.updated_at ?? null,
+    author: authors.get(x.user_id) ?? null,
   }));
 }
+
+/** Số lượt đánh giá theo từng mức sao: { 1: n, ..., 5: n }. */
+const ratingDistribution = (ratings) => {
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const x of ratings) dist[x.stars] += 1;
+  return dist;
+};
+
+/** CSDL chưa có cột mới (chưa chạy migration): Postgres 42703 hoặc PostgREST PGRST204. */
+const missingColumn = (error) => ['42703', 'PGRST204'].includes(error?.code);
 
 /** Tên tệp khi người dùng tải về: tiêu đề + phần mở rộng thật. */
 const downloadName = (doc) => `${doc.title.replace(/[\/:*?"<>|]/g, '_').slice(0, 150)}.${doc.file_type}`;
@@ -352,7 +368,8 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         ...summarizeRatings(ratings),
         my_rating: ratings.find((x) => x.user_id === req.user.id)?.stars ?? null,
         my_comment: ratings.find((x) => x.user_id === req.user.id)?.comment ?? null,
-        reviews: await loadReviews(sb, ratings),
+        reviews: await loadReviews(sb, ratings, req.user.id),
+        rating_dist: ratingDistribution(ratings),
         is_favorite: Boolean(favorite),
         my_report_pending: Boolean(myReport),
       });
@@ -428,9 +445,17 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
       const { stars, comment } = req.body;
-      const row = { document_id: doc.id, user_id: req.user.id, stars };
-      if (comment !== undefined) row.comment = comment;
-      const { error } = await sb.from('document_ratings').upsert(row, { onConflict: 'document_id,user_id' });
+      const changes = { stars };
+      if (comment !== undefined) changes.comment = comment;
+      const { data: existing, error: exErr } = await sb.from('document_ratings').select('user_id')
+        .eq('document_id', doc.id).eq('user_id', req.user.id).maybeSingle();
+      if (exErr) throw exErr;
+      const save = (row) => (existing
+        ? sb.from('document_ratings').update(row).eq('document_id', doc.id).eq('user_id', req.user.id).select().single()
+        : sb.from('document_ratings').insert({ document_id: doc.id, user_id: req.user.id, ...row }).select().single());
+      // Sửa đánh giá: ghi lại thời điểm sửa. CSDL chưa có cột updated_at (chưa chạy 0014) thì lưu không kèm thời gian.
+      let { error } = await save(existing ? { ...changes, updated_at: new Date().toISOString() } : changes);
+      if (existing && missingColumn(error)) ({ error } = await save(changes));
       if (error) throw error;
       res.json({ my_rating: stars });
     } catch (e) {

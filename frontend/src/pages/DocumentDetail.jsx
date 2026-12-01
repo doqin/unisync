@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, Col, Container, Form, Modal, Row } from 'react-bootstrap';
 import { api } from '../lib/api.js';
 import { formatSize } from '../lib/files.js';
+import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { pushRecent, removeRecent } from '../lib/recent.js';
 import StarRating from '../components/StarRating.jsx';
@@ -219,7 +220,7 @@ export default function DocumentDetail() {
     const seq = ++rateSeq.current;
     const before = {
       my_rating: doc.my_rating, my_comment: doc.my_comment,
-      rating_avg: doc.rating_avg, rating_count: doc.rating_count, reviews: doc.reviews,
+      rating_avg: doc.rating_avg, rating_count: doc.rating_count, reviews: doc.reviews, rating_dist: doc.rating_dist,
     };
     const body = { stars };
     const comment = review.comment.trim();
@@ -233,14 +234,21 @@ export default function DocumentDetail() {
       const sum = (d.rating_avg ?? 0) * count - (d.my_rating ?? 0) + stars;
       const nextCount = d.my_rating ? count : count + 1;
       const myComment = editingReview ? comment || null : comment || d.my_comment;
+      const old = (d.reviews ?? []).find((r) => r.user_id === user.id);
       const others = (d.reviews ?? []).filter((r) => r.user_id !== user.id);
-      const mine = myComment
-        ? [{ user_id: user.id, stars, comment: myComment, author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url } }]
-        : [];
+      const now = new Date().toISOString();
+      const mine = {
+        user_id: user.id, stars, comment: myComment,
+        created_at: old?.created_at ?? now, updated_at: d.my_rating ? now : null,
+        author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url },
+      };
+      const dist = { ...(d.rating_dist ?? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }) };
+      if (d.my_rating) dist[d.my_rating] = Math.max(0, dist[d.my_rating] - 1);
+      dist[stars] += 1;
       return {
         ...d, my_rating: stars, my_comment: myComment,
         rating_count: nextCount, rating_avg: Math.round((sum / nextCount) * 10) / 10,
-        reviews: [...mine, ...others],
+        reviews: [mine, ...others], rating_dist: dist,
       };
     });
     setReview({ stars, comment: '' }); // gửi xong thì ô nhập trống
@@ -422,28 +430,34 @@ export default function DocumentDetail() {
             {doc.description ? <p className="text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{doc.description}</p>
               : <p className="text-muted fst-italic mb-0">Không có mô tả.</p>}
             <hr className="my-4" />
-            <div className="d-flex align-items-center gap-2 flex-wrap mb-3">
-              <span className="fw-bold">Đánh giá trung bình:</span>
-              {doc.rating_count ? (
-                <>
-                  <span className="fs-5 fw-bold">{doc.rating_avg.toLocaleString('vi-VN')}/5</span>
+            {doc.rating_count ? (
+              <div className="lib-rating-summary mb-3">
+                <div className="lib-rating-score">
+                  <div className="lib-rating-big">{doc.rating_avg.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}</div>
                   <StarRating value={doc.rating_avg} />
-                  <span className="text-muted">({doc.rating_count} lượt đánh giá)</span>
-                </>
-              ) : <span className="text-muted">Chưa có đánh giá</span>}
-            </div>
-            {doc.my_rating && !editingReview ? (
-              // Đã đánh giá: thay ô nhập bằng một dòng tóm tắt và nút sửa.
-              <div className="lib-my-rating d-flex align-items-center flex-wrap gap-2">
-                <span className="lib-my-rating-label mb-0">Bạn đã đánh giá</span>
-                <StarRating value={doc.my_rating} />
-                <Button variant="outline-secondary" size="sm" className="lib-action lib-action-soft ms-auto px-3"
-                  onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
-                  <ActionIcon name="edit" size={15} />
-                  Sửa đánh giá
-                </Button>
+                  <div className="small text-muted mt-1">{doc.rating_count} lượt đánh giá</div>
+                </div>
+                {doc.rating_dist && (
+                  <ul className="lib-rating-bars list-unstyled mb-0" aria-label="Phân bố số sao">
+                    {[5, 4, 3, 2, 1].map((n) => {
+                      const count = doc.rating_dist[n] ?? 0;
+                      return (
+                        <li key={n} aria-label={`${n} sao: ${count} lượt`}>
+                          <span className="lib-rating-bar-label" aria-hidden="true">{n}★</span>
+                          <span className="lib-rating-bar" aria-hidden="true">
+                            <span style={{ width: `${(count / doc.rating_count) * 100}%` }} />
+                          </span>
+                          <span className="lib-rating-bar-count" aria-hidden="true">{count}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
             ) : (
+              <p className="text-muted mb-3">Chưa có đánh giá. Hãy là người đầu tiên đánh giá tài liệu này.</p>
+            )}
+            {(!doc.my_rating || editingReview) && (
             <Form className="lib-my-rating" onSubmit={rate}>
               <div className="lib-my-rating-label">{editingReview ? 'Sửa đánh giá của bạn' : 'Đánh giá của bạn'}</div>
               <div className="d-flex align-items-center flex-wrap gap-2">
@@ -465,18 +479,39 @@ export default function DocumentDetail() {
             )}
             {doc.reviews?.length > 0 && (
               <ul className="list-unstyled mb-0 mt-3" aria-label="Nhận xét về tài liệu">
-                {doc.reviews.map((r) => (
-                  <li key={r.user_id} className="lib-comment">
-                    <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
-                    <div className="lib-min-w-0">
-                      <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
-                        <StarRating value={r.stars} />
+                {doc.reviews.map((r) => {
+                  const mine = r.user_id === user?.id;
+                  if (mine && editingReview) return null; // đang sửa ở ô phía trên
+                  const at = r.updated_at ?? r.created_at;
+                  return (
+                    <li key={r.user_id} className={`lib-comment ${mine ? 'lib-review-mine' : ''}`}>
+                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
+                      <div className="lib-min-w-0 flex-grow-1">
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
+                          {mine && <span className="lib-you-badge">Bạn</span>}
+                          <StarRating value={r.stars} />
+                          {at && (
+                            <span className="small text-muted">
+                              <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
+                              {r.updated_at && ' · đã chỉnh sửa'}
+                            </span>
+                          )}
+                          {mine && (
+                            <button type="button" className="lib-review-edit ms-auto"
+                              onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
+                              <ActionIcon name="edit" size={14} />
+                              Sửa
+                            </button>
+                          )}
+                        </div>
+                        {r.comment
+                          ? <div className="text-break">{r.comment}</div>
+                          : mine && <div className="small text-muted fst-italic">Bạn chưa viết nhận xét.</div>}
                       </div>
-                      <div className="text-break">{r.comment}</div>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

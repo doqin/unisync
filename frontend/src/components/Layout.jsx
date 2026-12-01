@@ -70,6 +70,7 @@ export default function Layout() {
   const mainRef = useRef(null);
   const navRef = useRef(null);
   const scrolledRef = useRef(false);
+  const settlingRef = useRef(false); // menu đang co/giãn (chuyển động 0.3s): chưa đo
   const [headerHeight, setHeaderHeight] = useState(null);
   const firstRender = useRef(true);
 
@@ -99,12 +100,26 @@ export default function Layout() {
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return undefined;
-    const measure = () => { if (!scrolledRef.current) setHeaderHeight(nav.offsetHeight); };
+    // Chỉ đo khi menu ở kích thước đầy đủ và đã đứng yên. Đo giữa lúc menu đang giãn ra (cuộn về đầu trang)
+    // sẽ lấy chiều cao nhỏ hơn, làm nội dung bên dưới nhảy lên rồi tụt xuống.
+    const measure = () => { if (!scrolledRef.current && !settlingRef.current) setHeaderHeight(nav.offsetHeight); };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(nav);
     return () => ro.disconnect();
   }, []);
+
+  // Mỗi lần menu đổi trạng thái: tạm ngừng đo cho tới khi chuyển động xong rồi đo lại.
+  const firstScrollState = useRef(true);
+  useEffect(() => {
+    if (firstScrollState.current) { firstScrollState.current = false; return undefined; }
+    settlingRef.current = true;
+    const t = setTimeout(() => {
+      settlingRef.current = false;
+      if (!scrolledRef.current && navRef.current) setHeaderHeight(navRef.current.offsetHeight);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [scrolled]);
 
   const scrollToTop = () => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,7 +1,14 @@
 /* Trang hồ sơ (Khang phụ trách). Dùng biến màu từ theme.css, không sửa theme chung. */
 
 .profile-card { overflow: hidden; }
-.profile-band { height: 4rem; background: var(--us-primary-subtle); }
+.profile-band {
+  height: 4rem;
+  /* cùng lưới chấm chìm với dải ở thẻ hồ sơ trong cột phụ trang chủ (.soc-side-band) */
+  background-color: var(--us-primary-subtle);
+  background-image: radial-gradient(rgba(79, 70, 229, 0.22) 1.25px, transparent 1.25px);
+  background-size: 12px 12px;
+  border-bottom: 1px solid var(--us-border);
+}
 .profile-body { padding: 0 1.25rem 1.25rem; }
 
 /* Ảnh đại diện đè nửa lên dải màu; viền cùng màu thẻ để tách khỏi dải. */

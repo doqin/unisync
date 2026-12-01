@@ -87,7 +87,9 @@ export default function DocumentDetail() {
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
   const [related, setRelated] = useState(null); // tài liệu khác cùng môn
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
-  const [editingReview, setEditingReview] = useState(false); // đã đánh giá và đang mở lại để sửa
+  const [editingReview, setEditingReview] = useState(false);
+  const [allRatings, setAllRatings] = useState(null); // { items, error } khi hộp "tất cả đánh giá" mở
+  const [ratingFilter, setRatingFilter] = useState(0); // 0: tất cả; 1–5: theo số sao // đã đánh giá và đang mở lại để sửa
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
   const [reportErr, setReportErr] = useState('');
@@ -266,6 +268,18 @@ export default function DocumentDetail() {
       setEditingReview(Boolean(before.my_rating));
       setNotice('');
       setErr(`Chưa lưu được đánh giá: ${e2.message}`);
+    }
+  }
+
+  // Hộp "Xem tất cả đánh giá": mở ngay với khung chờ, tải danh sách đầy đủ ở sau.
+  async function openAllRatings() {
+    setRatingFilter(0);
+    setAllRatings({ items: null, error: '' });
+    try {
+      const { items } = await api(`/documents/${id}/ratings`);
+      setAllRatings((cur) => cur && { items, error: '' });
+    } catch (e) {
+      setAllRatings((cur) => cur && { items: null, error: e.message });
     }
   }
 
@@ -497,10 +511,11 @@ export default function DocumentDetail() {
                 })}
               </ul>
             )}
-            {doc.stars_only_count > 0 && (
-              <p className="small text-muted mt-2 mb-0">
-                {doc.reviews?.length ? 'Và ' : ''}{doc.stars_only_count} lượt chỉ chấm sao, không kèm nhận xét.
-              </p>
+            {doc.rating_count > 0 && (
+              <button type="button" className="lib-all-ratings-btn mt-2" onClick={openAllRatings}>
+                Xem tất cả {doc.rating_count} lượt đánh giá
+                {doc.stars_only_count > 0 && <span className="text-muted fw-normal"> (gồm {doc.stars_only_count} lượt chỉ chấm sao)</span>}
+              </button>
             )}
           </>
         )}
@@ -705,6 +720,73 @@ export default function DocumentDetail() {
             </div>
           </Modal.Footer>
         </Form>
+      </Modal>
+
+      <Modal show={Boolean(allRatings)} onHide={() => setAllRatings(null)} centered scrollable
+        className="library-page lib-detail" aria-labelledby="all-ratings-title">
+        <Modal.Header closeButton>
+          <Modal.Title as="h2" id="all-ratings-title" className="h6 fw-bold mb-0">
+            Tất cả đánh giá{doc?.rating_count ? ` (${doc.rating_count})` : ''}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {allRatings?.items && (
+            <div className="lib-rating-filter mb-3" role="group" aria-label="Lọc theo số sao">
+              {[0, 5, 4, 3, 2, 1].map((n) => {
+                const count = n ? allRatings.items.filter((x) => x.stars === n).length : allRatings.items.length;
+                return (
+                  <button key={n} type="button" className={`lib-rating-chip ${ratingFilter === n ? 'active' : ''}`}
+                    aria-pressed={ratingFilter === n} onClick={() => setRatingFilter(n)} disabled={n > 0 && !count}>
+                    {n ? `${n}★` : 'Tất cả'} <span className="lib-rating-chip-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {allRatings?.error && (
+            <Alert variant="danger" className="d-flex align-items-center justify-content-between gap-2 py-2">
+              <span>Không tải được danh sách: {allRatings.error}</span>
+              <Button size="sm" variant="outline-danger" onClick={openAllRatings}>Thử lại</Button>
+            </Alert>
+          )}
+          {allRatings && !allRatings.items && !allRatings.error && (
+            <div aria-busy="true" aria-label="Đang tải danh sách đánh giá">
+              {[0, 1, 2].map((i) => <div key={i} className="lib-skeleton mb-3" style={{ height: 48 }} />)}
+            </div>
+          )}
+          {allRatings?.items && (
+            <ul className="list-unstyled mb-0">
+              {allRatings.items.filter((x) => !ratingFilter || x.stars === ratingFilter).map((r) => {
+                const at = r.updated_at ?? r.created_at;
+                return (
+                  <li key={r.user_id} className="lib-comment">
+                    <Link to={`/u/${r.user_id}`} aria-hidden="true" tabIndex={-1}>
+                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
+                    </Link>
+                    <div className="lib-min-w-0 flex-grow-1">
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <Link to={`/u/${r.user_id}`} className="fw-semibold text-body text-decoration-none">
+                          {r.author?.full_name ?? 'Người dùng'}
+                        </Link>
+                        {r.user_id === user?.id && <span className="lib-you-badge">Bạn</span>}
+                        <StarRating value={r.stars} />
+                        {at && (
+                          <span className="small text-muted">
+                            <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
+                            {r.updated_at && ' · đã chỉnh sửa'}
+                          </span>
+                        )}
+                      </div>
+                      {r.comment
+                        ? <div className="text-break">{r.comment}</div>
+                        : <div className="small text-muted fst-italic">Chỉ chấm sao</div>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Modal.Body>
       </Modal>
 
       <Modal show={confirmDelete} onHide={() => busy !== 'delete' && setConfirmDelete(false)} centered>

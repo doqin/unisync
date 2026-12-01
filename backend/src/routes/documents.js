@@ -84,6 +84,7 @@ const commentParams = z.object({
 
 const MAX_COMMENTS = 100;
 const MAX_REVIEWS = 20;
+const MAX_ALL_RATINGS = 500;
 
 // Lý do báo cáo vi phạm (FR-DOC-10); khớp ràng buộc `reports.reason` ở migration 0008.
 export const REPORT_REASONS = ['copyright', 'inappropriate', 'spam', 'other'];
@@ -460,6 +461,28 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       if (existing && missingColumn(error)) ({ error } = await save(changes));
       if (error) throw error;
       res.json({ my_rating: stars });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Toàn bộ người đã đánh giá (kể cả chỉ chấm sao), mới nhất trước, cho hộp "Xem tất cả đánh giá".
+  r.get('/:id/ratings', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { data, error } = await sb.from('document_ratings').select('*').eq('document_id', doc.id).limit(MAX_ALL_RATINGS);
+      if (error) throw error;
+      const at = (x) => x.updated_at ?? x.created_at ?? '';
+      const sorted = [...data].sort((a, b) => at(b).localeCompare(at(a)));
+      const authors = await loadSignedAuthors(sb, sorted.map((x) => x.user_id));
+      res.json({
+        items: sorted.map((x) => ({
+          user_id: x.user_id, stars: x.stars, comment: x.comment ?? null,
+          created_at: x.created_at ?? null, updated_at: x.updated_at ?? null,
+          author: authors.get(x.user_id) ?? null,
+        })),
+      });
     } catch (e) {
       next(e);
     }

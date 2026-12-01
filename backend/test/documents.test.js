@@ -761,3 +761,16 @@ test('detail: đếm lượt người khác chỉ chấm sao, không tính của
   );
   assert.equal((await detail(doc.id)).stars_only_count, 1);
 });
+
+test('ratings: trả đủ người đã đánh giá, kể cả chỉ chấm sao, kèm tên', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push(
+    { document_id: doc.id, user_id: OTHER, stars: 4 },
+    { document_id: doc.id, user_id: USER, stars: 2, comment: 'tạm' },
+  );
+  const body = await (await fetch(`${base}/${doc.id}/ratings`)).json();
+  assert.equal(body.items.length, 2);
+  assert.deepEqual(body.items.map((x) => x.author?.full_name).sort(), ['Người dùng thử', 'Nguyễn Văn B'].sort());
+  assert.equal(body.items.find((x) => x.user_id === OTHER).comment, null);
+  assert.equal((await fetch(`${base}/${randomUUID()}/ratings`)).status, 404);
+});

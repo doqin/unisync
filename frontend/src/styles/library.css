@@ -781,3 +781,19 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-cmt-bubble { border-radius: 12px; }
 .lib-pill { border-radius: 12px; }
 .lib-pill-send { border-radius: 8px; }
+
+/* Nút mở hộp "Xem tất cả đánh giá" và các nút lọc theo sao trong hộp. */
+.lib-all-ratings-btn { padding: 4px 0; border: 0; background: none; font-size: 0.875rem; font-weight: 600; color: var(--bs-primary); }
+.lib-all-ratings-btn:hover { text-decoration: underline; }
+.lib-all-ratings-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; border-radius: 4px; }
+.lib-rating-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-rating-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 0.8rem; font-weight: 600; color: #334155;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lib-rating-chip:hover:not(:disabled) { border-color: rgba(var(--bs-primary-rgb), 0.35); color: var(--bs-primary); }
+.lib-rating-chip.active { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); color: var(--bs-primary); }
+.lib-rating-chip:disabled { opacity: 0.45; }
+.lib-rating-chip-count { font-weight: 500; color: #64748b; }
+.lib-rating-chip.active .lib-rating-chip-count { color: inherit; }

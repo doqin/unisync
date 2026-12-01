@@ -827,3 +827,9 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-review-list .lib-review-meta { margin-top: 4px; }
 .lib-review-list .lib-review-helpful-count { margin-top: 6px; }
 .lib-review-list .lib-review-vote { margin-top: 6px; }
+
+/* Hộp "Tất cả đánh giá": cao cố định, bộ lọc đứng yên, danh sách cuộn bên trong. */
+.lib-all-ratings-dialog .modal-content { height: min(640px, calc(100vh - 3.5rem)); }
+.lib-all-ratings-body { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+.lib-all-ratings-body .lib-rating-filter { flex-shrink: 0; padding: 12px 16px; border-bottom: 1px solid #eef0f5; }
+.lib-all-ratings-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; scrollbar-width: thin; }

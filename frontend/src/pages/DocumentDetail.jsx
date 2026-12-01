@@ -738,16 +738,17 @@ export default function DocumentDetail() {
         </Form>
       </Modal>
 
-      <Modal show={Boolean(allRatings)} onHide={() => setAllRatings(null)} centered scrollable
-        className="library-page lib-detail" aria-labelledby="all-ratings-title">
+      {/* Hộp cao cố định: tiêu đề và bộ lọc đứng yên, chỉ danh sách cuộn bên trong. */}
+      <Modal show={Boolean(allRatings)} onHide={() => setAllRatings(null)} centered
+        className="library-page lib-detail" dialogClassName="lib-all-ratings-dialog" aria-labelledby="all-ratings-title">
         <Modal.Header closeButton>
           <Modal.Title as="h2" id="all-ratings-title" className="h6 fw-bold mb-0">
             Tất cả đánh giá{doc?.rating_count ? ` (${doc.rating_count})` : ''}
           </Modal.Title>
         </Modal.Header>
-        <Modal.Body>
+        <Modal.Body className="lib-all-ratings-body">
           {allRatings?.items && (
-            <div className="lib-rating-filter mb-3" role="group" aria-label="Lọc theo số sao">
+            <div className="lib-rating-filter" role="group" aria-label="Lọc theo số sao">
               {[0, 5, 4, 3, 2, 1].map((n) => {
                 const count = n ? allRatings.items.filter((x) => x.stars === n).length : allRatings.items.length;
                 return (
@@ -759,6 +760,7 @@ export default function DocumentDetail() {
               })}
             </div>
           )}
+          <div className="lib-all-ratings-scroll">
           {allRatings?.error && (
             <Alert variant="danger" className="d-flex align-items-center justify-content-between gap-2 py-2">
               <span>Không tải được danh sách: {allRatings.error}</span>
@@ -778,6 +780,10 @@ export default function DocumentDetail() {
               ))}
             </ul>
           )}
+          {allRatings?.items && !allRatings.items.some((x) => !ratingFilter || x.stars === ratingFilter) && (
+            <p className="text-muted small mb-0">Chưa có đánh giá nào.</p>
+          )}
+          </div>
         </Modal.Body>
       </Modal>
 

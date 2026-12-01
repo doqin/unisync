@@ -738,3 +738,13 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-cmt-dropdown .dropdown-item.text-danger:active { background: #fff1f2; color: #b91c1c !important; }
 /* Lỗi ở phần thảo luận: cùng kiểu viên thông báo, nằm ngay dưới ô nhập. */
 .lib-cmt-error { margin: -6px 0 16px; border-radius: 12px; font-size: 0.875rem; }
+
+/* Hàng nút phụ: cùng viền xám, nền trắng như "Chia sẻ"; chỉ chữ và icon mang màu (tim đỏ khi đã yêu thích, Báo cáo đỏ). */
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn,
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { border-color: #e2e8f0; background: #fff; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn { color: #e11d48; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { color: #dc2626; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; box-shadow: none; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled) { color: #be123c; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; }

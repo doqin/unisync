@@ -841,8 +841,19 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-vote-btn.active { border-color: var(--bs-primary); background: var(--bs-primary); color: #fff; }
 .lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
 /* Danh sách cao cố định ~3 đánh giá: lọc ra ít hay nhiều hộp vẫn giữ nguyên cỡ; màn hình thấp thì co lại. */
-.lib-all-ratings-scroll { flex: 0 1 auto; height: 340px; }
+.lib-all-ratings-scroll { flex: 0 1 auto; height: 320px; }
 
 /* Bộ lọc thảo luận: ô chọn nhỏ ở góc phải tiêu đề. */
 .library-page .lib-cmt-sort.lib-filter-dd { width: 200px; flex-shrink: 0; }
 .library-page .lib-cmt-sort .lib-filter-dd-toggle { min-height: 36px; font-size: 0.8rem; }
+
+/* Hộp "Tất cả đánh giá": lề hai bên 20px thẳng với tiêu đề; nút lọc chia đều hết chiều ngang; mỗi đánh giá là một thẻ. */
+.lib-all-ratings-dialog .modal-header { padding: 14px 20px; }
+.lib-all-ratings-body .lib-rating-filter { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 8px; padding: 12px 20px; }
+.lib-all-ratings-body .lib-rating-chip { justify-content: center; padding-inline: 4px; white-space: nowrap; }
+.lib-all-ratings-body .lib-all-ratings-scroll { padding: 14px 20px; scrollbar-gutter: stable; padding-right: 12px; }
+.lib-all-ratings-body .lib-review-list { display: grid; gap: 10px; }
+.lib-all-ratings-body .lib-review-list .lib-review-item,
+.lib-all-ratings-body .lib-review-list .lib-review-item:first-child { margin: 0; padding: 12px 14px; border: 1px solid #e6e8ef; border-radius: 12px; background: #fff; }
+.lib-all-ratings-body .lib-all-ratings-scroll > p { text-align: center; padding-top: 24px; }
+@media (max-width: 420px) { .lib-all-ratings-body .lib-rating-filter { grid-template-columns: repeat(3, 1fr); } }

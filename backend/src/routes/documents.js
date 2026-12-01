@@ -84,12 +84,20 @@ const newCommentSchema = commentSchema.extend({
   parent_id: z.uuid('Bình luận không hợp lệ').optional(), // có giá trị: trả lời một bình luận
 });
 
+// Phân trang thảo luận theo bình luận gốc: `offset` = số bình luận gốc đã tải.
+const commentPageSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+  offset: z.coerce.number().int().min(0).max(1000).default(0),
+  // mine: chỉ những cuộc trò chuyện mà người đang xem có viết bình luận hoặc phản hồi.
+  sort: z.enum(['newest', 'oldest', 'replies', 'mine'], { message: 'Bộ lọc không hợp lệ' }).default('newest'),
+});
+
 const commentParams = z.object({
   id: z.uuid('Tài liệu không hợp lệ'),
   commentId: z.uuid('Bình luận không hợp lệ'),
 });
 
-const MAX_COMMENTS = 100;
+const MAX_COMMENTS = 1000; // đọc tối đa ngần này bình luận mới nhất của một tài liệu
 const MAX_REVIEWS = 20;
 const MAX_ALL_RATINGS = 500;
 
@@ -579,20 +587,51 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     }
   });
 
-  // Thảo luận dưới tài liệu: ai xem được tài liệu thì xem và gửi được. Trả các bình luận mới nhất, cũ → mới.
-  r.get('/:id/comments', validate({ params: idParam }), async (req, res, next) => {
+  // Thảo luận dưới tài liệu: ai xem được tài liệu thì xem và gửi được.
+  // Trả một đợt bình luận gốc theo bộ lọc, kèm toàn bộ phản hồi của chúng (cũ → mới).
+  r.get('/:id/comments', validate({ params: idParam, query: commentPageSchema }), async (req, res, next) => {
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
+      const limit = Number(req.query.limit ?? 5);
+      const offset = Number(req.query.offset ?? 0);
+      const sort = req.query.sort ?? 'newest';
       const { data, error, count } = await sb.from('document_comments')
         // select('*'): CSDL chưa có cột `parent_id` (chưa chạy migration 0013) vẫn đọc được bình luận.
         .select('*', { count: 'exact' })
         .eq('document_id', doc.id).order('created_at', { ascending: false }).limit(MAX_COMMENTS);
       if (error) throw error;
-      const authors = await loadSignedAuthors(sb, data.map((c) => c.author_id));
+
+      const time = (c) => Date.parse(c.created_at);
+      const ids = new Set(data.map((c) => c.id));
+      const isRoot = (c) => !c.parent_id || !ids.has(c.parent_id);
+      const repliesByRoot = new Map();
+      for (const x of data) {
+        if (isRoot(x)) continue;
+        if (!repliesByRoot.has(x.parent_id)) repliesByRoot.set(x.parent_id, []);
+        repliesByRoot.get(x.parent_id).push(x);
+      }
+      const replyCount = (x) => repliesByRoot.get(x.id)?.length ?? 0;
+      const involved = (x) => x.author_id === req.user.id
+        || (repliesByRoot.get(x.id) ?? []).some((y) => y.author_id === req.user.id);
+      const newestFirst = (x, y) => time(y) - time(x);
+      const orders = {
+        newest: newestFirst,
+        mine: newestFirst,
+        oldest: (x, y) => time(x) - time(y),
+        replies: (x, y) => replyCount(y) - replyCount(x) || newestFirst(x, y),
+      };
+      const matched = data.filter((x) => isRoot(x) && (sort !== 'mine' || involved(x))).sort(orders[sort]);
+      const roots = matched.slice(offset, offset + limit);
+      const rootIds = new Set(roots.map((c) => c.id));
+      const replies = data.filter((c) => !isRoot(c) && rootIds.has(c.parent_id)).sort((x, y) => time(x) - time(y));
+      const page = [...roots, ...replies];
+
+      const authors = await loadSignedAuthors(sb, page.map((c) => c.author_id));
       res.json({
-        items: [...data].reverse().map((c) => ({ ...c, author: authors.get(c.author_id) ?? null })),
+        items: page.map((c) => ({ ...c, author: authors.get(c.author_id) ?? null })),
         total: count ?? data.length,
+        has_more: matched.length > offset + roots.length,
       });
     } catch (e) {
       next(e);

@@ -842,3 +842,7 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
 /* Danh sách cao cố định ~3 đánh giá: lọc ra ít hay nhiều hộp vẫn giữ nguyên cỡ; màn hình thấp thì co lại. */
 .lib-all-ratings-scroll { flex: 0 1 auto; height: 340px; }
+
+/* Bộ lọc thảo luận: ô chọn nhỏ ở góc phải tiêu đề. */
+.library-page .lib-cmt-sort.lib-filter-dd { width: 200px; flex-shrink: 0; }
+.library-page .lib-cmt-sort .lib-filter-dd-toggle { min-height: 36px; font-size: 0.8rem; }

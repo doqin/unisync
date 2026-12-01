@@ -2,6 +2,7 @@
 // Kiểu Facebook: bong bóng xám, dòng "thời gian · Trả lời" bên dưới, phản hồi một cấp nối bằng nhánh cây,
 // thu gọn thành "Xem N phản hồi". Enter để gửi, Shift+Enter xuống dòng, Esc để hủy.
 // Menu ⋯: chỉnh sửa (người viết), xóa (người viết hoặc Admin).
+// Có bộ lọc/sắp xếp, tải từng đợt bình luận gốc (thứ tự do server trả về); phản hồi xếp cũ → mới.
 // Gửi và sửa hiện ngay, lưu ở sau; lỗi thì trả lại như cũ và giữ nội dung đã nhập.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,8 +11,17 @@ import { api } from '../lib/api.js';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Avatar from './Avatar.jsx';
+import FilterDropdown from './FilterDropdown.jsx';
 
 const MAX = 1000;
+const FIRST_PAGE = 5; // số bình luận gốc hiện lúc đầu
+const MORE_PAGE = 10; // mỗi lần "Xem thêm bình luận"
+const SORTS = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'oldest', label: 'Cũ nhất' },
+  { value: 'replies', label: 'Nhiều phản hồi nhất' },
+  { value: 'mine', label: 'Có tôi tham gia' },
+];
 
 /** Ô nhập bo tròn có nút gửi bên trong, tự cao theo số dòng (tối đa 6). */
 function PillInput({ value, onChange, onSubmit, onCancel, disabled, sendLabel = 'Gửi', ...props }) {
@@ -54,6 +64,10 @@ export default function DocComments({ documentId }) {
   const [items, setItems] = useState(null); // null: đang tải
   const [total, setTotal] = useState(0);
   const [loadErr, setLoadErr] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [fetched, setFetched] = useState(0); // số bình luận gốc đã nhận từ server (mốc cho đợt sau)
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [err, setErr] = useState('');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -73,12 +87,35 @@ export default function DocComments({ documentId }) {
   const load = useCallback(() => {
     let alive = true;
     setItems(null); setLoadErr('');
-    api(`/documents/${documentId}/comments`)
-      .then((r) => { if (alive) { setItems(r.items); setTotal(r.total); } })
+    setReply(null); setEditing(null); setHasMore(false);
+    api(`/documents/${documentId}/comments?limit=${FIRST_PAGE}&sort=${sort}`)
+      .then((r) => {
+        if (!alive) return;
+        setItems(r.items); setTotal(r.total); setHasMore(Boolean(r.has_more));
+        setFetched(r.items.filter((c) => !c.parent_id).length);
+      })
       .catch((e) => alive && setLoadErr(e.message));
     return () => { alive = false; };
-  }, [documentId]);
+  }, [documentId, sort]);
   useEffect(load, [load]);
+
+  async function loadMore() {
+    setLoadingMore(true); setErr('');
+    try {
+      const r = await api(`/documents/${documentId}/comments?limit=${MORE_PAGE}&sort=${sort}&offset=${fetched}`);
+      setItems((list) => {
+        const have = new Set(list.map((c) => c.id));
+        return [...list, ...r.items.filter((c) => !have.has(c.id))];
+      });
+      setTotal(r.total);
+      setHasMore(Boolean(r.has_more));
+      setFetched((n) => n + r.items.filter((c) => !c.parent_id).length);
+    } catch (e) {
+      setErr(`Chưa tải được thêm bình luận: ${e.message}`);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   /** Hiện bình luận ngay rồi lưu; trả false nếu lỗi (đã gỡ ra) để nơi gọi trả nội dung về ô nhập. */
   async function post(content, parentId) {
@@ -87,7 +124,7 @@ export default function DocComments({ documentId }) {
       author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url }, pending: true,
     };
     setErr(''); setSending(true);
-    setItems((list) => [...list, temp]);
+    setItems((list) => (parentId || sort === 'oldest' ? [...list, temp] : [temp, ...list]));
     setTotal((n) => n + 1);
     try {
       const body = parentId ? { content, parent_id: parentId } : { content };
@@ -153,6 +190,7 @@ export default function DocComments({ documentId }) {
       const gone = (c) => c.id === target.id || c.parent_id === target.id;
       const removed = items.filter(gone).length;
       setItems((list) => list.filter((c) => !gone(c)));
+      if (!target.parent_id) setFetched((n) => Math.max(0, n - 1));
       setTotal((n) => n - removed);
       if (reply?.parentId === target.id) setReply(null);
     } catch (e) {
@@ -232,7 +270,13 @@ export default function DocComments({ documentId }) {
   return (
     <Card as="section" className="lib-panel mt-3" aria-labelledby="doc-comments-title">
       <Card.Body className="p-3 p-sm-4">
-        <h2 id="doc-comments-title" className="h6 fw-bold mb-3">Thảo luận{items ? ` (${total})` : ''}</h2>
+        <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+          <h2 id="doc-comments-title" className="h6 fw-bold mb-0">Thảo luận{items ? ` (${total})` : ''}</h2>
+          {total > 0 && (
+            <FilterDropdown id="doc-comment-sort" label="Lọc bình luận" value={sort} options={SORTS}
+              onChange={setSort} className="lib-cmt-sort" />
+          )}
+        </div>
 
         <div className="lib-cmt lib-cmt-composer">
           <span className="lib-cmt-avatar"><Avatar src={profile?.avatar_url} name={profile?.full_name} size={36} decorative /></span>
@@ -265,7 +309,11 @@ export default function DocComments({ documentId }) {
           </Alert>
         )}
         {!items && !loadErr && <div className="lib-skeleton" style={{ height: 56 }} aria-label="Đang tải thảo luận" />}
-        {items?.length === 0 && <p className="text-muted small mb-0">Chưa có bình luận. Hãy đặt câu hỏi đầu tiên.</p>}
+        {items?.length === 0 && (
+          <p className="text-muted small mb-0">
+            {sort === 'mine' && total > 0 ? 'Bạn chưa tham gia bình luận nào.' : 'Chưa có bình luận. Hãy đặt câu hỏi đầu tiên.'}
+          </p>
+        )}
 
         {roots.map((root) => {
           const replies = repliesOf(root.id);
@@ -313,6 +361,11 @@ export default function DocComments({ documentId }) {
             </div>
           );
         })}
+        {hasMore && (
+          <button type="button" className="lib-thread-toggle" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Đang tải…' : 'Xem thêm bình luận'}
+          </button>
+        )}
       </Card.Body>
 
       <Modal show={Boolean(target)} onHide={() => !deleting && setTarget(null)} centered>

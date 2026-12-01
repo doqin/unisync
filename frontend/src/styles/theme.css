@@ -67,6 +67,13 @@ body { background: var(--us-bg); color: var(--us-text); }
 @media (max-width: 575.98px) {
   .app-navbar { padding-block: 0.75rem; }
 }
+/* Menu thu nhỏ khi cuộn nhưng phần bị hụt được bù bằng margin, nên chiều cao trang không đổi (tránh rung khi cuộn).
+   Mức bù = 2 × (padding thường − padding thu nhỏ), cùng thời gian chuyển động với padding. */
+.app-header { transition: margin-bottom 0.3s ease; }
+.app-header.is-scrolled { margin-bottom: 0.75rem; }
+@media (max-width: 575.98px) {
+  .app-header.is-scrolled { margin-bottom: 0.5rem; }
+}
 .app-header .app-navbar { background: var(--us-bg); border-bottom-color: transparent !important; }
 .app-header.is-landing .app-navbar { background: var(--us-primary-subtle); }
 
@@ -100,7 +107,7 @@ body { background: var(--us-bg); color: var(--us-text); }
   .app-brand-logo { width: 2.25rem; height: 2.25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-navbar, .app-brand, .app-brand-logo { transition: none; }
+  .app-header, .app-navbar, .app-brand, .app-brand-logo { transition: none; }
 }
 .app-navbar .nav-link { color: var(--us-text); border-radius: 0.375rem; padding-inline: 0.75rem; }
 .app-navbar .nav-link:hover { color: var(--us-primary-hover); background: var(--us-primary-subtle); }

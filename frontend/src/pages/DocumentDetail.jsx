@@ -779,7 +779,7 @@ export default function DocumentDetail() {
                       </div>
                       {r.comment
                         ? <div className="text-break">{r.comment}</div>
-                        : <div className="small text-muted fst-italic">Chỉ chấm sao</div>}
+                        : null}
                     </div>
                   </li>
                 );

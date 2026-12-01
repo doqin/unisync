@@ -1,21 +1,26 @@
-// Huy hiệu cột mốc học tập: biểu tượng tròn, rê chuột / focus bàn phím / chạm để xem ý nghĩa trong tooltip.
-// Nhãn và mô tả do backend trả về (lib/badges.js).
+// Huy hiệu cột mốc học tập: huy chương SVG, rê chuột / focus bàn phím / chạm để xem ý nghĩa trong tooltip.
+// Nhãn và mô tả do backend trả về (lib/badges.js); hình vẽ ở StudyBadgeIcon.
 import { useId } from 'react';
 import { OverlayTrigger, Tooltip } from 'react-bootstrap';
-import Icon from './Icon.jsx';
+import StudyBadgeIcon from './StudyBadgeIcon.jsx';
 import '../styles/badges.css';
 
-const ICON = { focus: 'study', streak: 'flame' };
-
-/** `showLabel`: kèm chữ nhãn bên cạnh biểu tượng (danh sách huy hiệu); mặc định chỉ biểu tượng. */
-export default function StudyBadge({ badge, showLabel = false }) {
+/**
+ * `showLabel`: kèm chữ nhãn bên cạnh (danh sách huy hiệu); mặc định chỉ huy chương.
+ * `locked`: chưa đạt (xám) – dùng ở trang thống kê, tooltip nói rõ điều kiện.
+ * `size`: cạnh huy chương, px.
+ */
+export default function StudyBadge({ badge, showLabel = false, locked = false, size = 24 }) {
   const tipId = useId();
   if (!badge) return null;
   const meaning = badge.description ? `${badge.label}: ${badge.description}` : badge.label;
+  const state = locked ? ' (chưa đạt)' : '';
+  const className = ['study-badge', showLabel ? `study-badge--label study-badge--tier${badge.tier}` : '', locked ? 'study-badge--locked' : '']
+    .filter(Boolean).join(' ');
   return (
-    <OverlayTrigger placement="top" trigger={['hover', 'focus']} overlay={<Tooltip id={tipId}>{meaning}</Tooltip>}>
-      <span className={`study-badge study-badge--tier${badge.tier}`} tabIndex={0} role="img" aria-label={`Huy hiệu ${meaning}`}>
-        <Icon name={ICON[badge.track] ?? 'check'} size={showLabel ? 14 : 16} />
+    <OverlayTrigger placement="top" trigger={['hover', 'focus']} overlay={<Tooltip id={tipId}>{meaning}{state}</Tooltip>}>
+      <span className={className} tabIndex={0} role="img" aria-label={`Huy hiệu ${meaning}${state}`}>
+        <StudyBadgeIcon badgeKey={badge.key} tier={badge.tier} size={size} locked={locked} />
         {showLabel && <span aria-hidden="true">{badge.label}</span>}
       </span>
     </OverlayTrigger>

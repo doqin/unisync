@@ -937,8 +937,8 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 
 /* Hàng nút phụ: cùng kiểu phẳng, đổi nền xám sang tông tối */
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn { background: #222632 !important; }
-[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #2b303b !important; }
-[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #3a4050 !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #363d4e !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #444c60 !important; }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:not(.lib-favorite):not(.btn-outline-danger) { color: var(--us-text) !important; }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:not(.lib-favorite-on) { color: var(--us-text); }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn.btn,

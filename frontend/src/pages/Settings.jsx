@@ -24,8 +24,10 @@ export default function Settings() {
   return (
     <Container className="py-4" style={{ maxWidth: 720 }}>
       {/* Về trang vừa đứng (ví dụ trang hồ sơ khi bấm "Sửa hồ sơ"); mở thẳng link thì về hồ sơ của mình. */}
-      <BackButton fallback={user ? `/u/${user.id}` : '/home'} className="mb-3" />
-      <h1 className="h3 mb-4">Cài đặt</h1>
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <BackButton fallback={user ? `/u/${user.id}` : '/home'} iconOnly />
+        <h1 className="h3 mb-0">Cài đặt</h1>
+      </div>
       <AsyncState loading={!profile && !error} error={error} onRetry={load} errorTitle="Không tải được hồ sơ">
         {profile && <ProfileSettings profile={profile} onChange={(p) => { setProfile(p); syncNavbarProfile(p); }} />}
         {profile && <PomodoroSettings settings={profile.pomodoro_settings} className="mb-4" />}

@@ -197,7 +197,8 @@ test('GET /stats: chỉ tính phiên của chính mình', async () => {
   assert.equal((await stats()).today.sessions, 0);
   user = USER;
   const once = { minutes: 50, sessions: 1 };
-  const { daily, ...summary } = await stats();
+  const { daily, badges, badge_progress: progress, ...summary } = await stats(); // huy hiệu có test riêng bên dưới
+  assert.ok(badges && progress);
   assert.deepEqual(daily.at(-1), { date: '2026-12-09', ...once });
   assert.deepEqual(summary, {
     today: once, week: once, month: once, streak: { current: 1, longest: 1, today_done: true },
@@ -208,4 +209,15 @@ test('GET /stats: đọc hết khi có hơn 1000 phiên', async () => {
   rows = Array.from({ length: 1001 }, () => ({ ...done('2026-12-09T09:00:00', 1), user_id: USER }));
   assert.equal((await stats()).today.sessions, 1001);
   assert.deepEqual(ranges, [[0, 999], [1000, 1999]]);
+});
+
+test('huy hiệu: /stats trả danh mục có trạng thái và tiến độ; không ghi thêm dòng nào', async () => {
+  await post(done('2026-12-09T09:00:00', 60));
+  const before = rows.length;
+  const s = await stats();
+  assert.equal(rows.length, before);
+  assert.deepEqual(s.badge_progress, { focus_minutes_30d: 60, current_streak: 1 });
+  assert.equal(s.badges.length, 8);
+  assert.deepEqual(s.badges.filter((b) => b.earned).map((b) => b.key), ['focus_60']);
+  assert.deepEqual(Object.keys(s.badges[0]).sort(), ['description', 'earned', 'key', 'label', 'threshold', 'tier', 'track']);
 });

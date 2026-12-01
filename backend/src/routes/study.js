@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { HttpError, badRequest } from '../lib/errors.js';
+import { BADGES, badgeProgress, earnedKeys } from '../lib/badges.js';
 import { focusMinutes, pomodoroSettingsSchema } from '../lib/pomodoro.js';
 import { MAX_CLOCK_SKEW_MS, MAX_SESSION_AGE_MS, computeStats, sessionId } from '../lib/study.js';
 import { validate } from '../middleware/validate.js';
@@ -81,10 +82,21 @@ export function createStudyRouter({ db = supabaseAdmin, now = Date.now } = {}) {
   });
 
   // FR-STU-05, FR-STU-06 → { today, week, month: { minutes, sessions }, streak: { current, longest, today_done },
-  //   daily: [{ date: "YYYY-MM-DD", minutes, sessions }] } (30 ngày gần nhất, cũ → mới).
+  //   daily: [{ date: "YYYY-MM-DD", minutes, sessions }] (30 ngày gần nhất, cũ → mới),
+  //   badge_progress: { focus_minutes_30d, current_streak },
+  //   badges: [{ key, track, tier, label, description, threshold, earned }] } – huy hiệu tính tại chỗ, không lưu.
   r.get('/stats', async (req, res, next) => {
     try {
-      res.json(computeStats(await loadSessions(db(), req.user.id), now()));
+      const sessions = await loadSessions(db(), req.user.id);
+      const current = now();
+      const have = new Set(earnedKeys(sessions, current));
+      res.json({
+        ...computeStats(sessions, current),
+        badge_progress: badgeProgress(sessions, current),
+        badges: BADGES.map((b) => ({
+          key: b.key, track: b.track, tier: b.tier, label: b.label, description: b.description, threshold: b.threshold, earned: have.has(b.key),
+        })),
+      });
     } catch (e) {
       next(e);
     }

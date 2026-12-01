@@ -844,7 +844,7 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-all-ratings-scroll { flex: 0 1 auto; height: 320px; }
 
 /* Bộ lọc thảo luận: ô chọn nhỏ ở góc phải tiêu đề. */
-.library-page .lib-cmt-sort.lib-filter-dd { width: 200px; flex-shrink: 0; }
+.library-page .lib-cmt-sort.lib-filter-dd { width: 170px; flex-shrink: 0; }
 .library-page .lib-cmt-sort .lib-filter-dd-toggle { min-height: 36px; font-size: 0.8rem; }
 
 /* Hộp "Tất cả đánh giá": lề hai bên 20px thẳng với tiêu đề; nút lọc chia đều hết chiều ngang; mỗi đánh giá là một thẻ. */

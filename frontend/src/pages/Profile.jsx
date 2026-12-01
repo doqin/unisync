@@ -10,6 +10,7 @@ import FollowButton, { MutualBadge } from '../components/FollowButton.jsx';
 import Icon from '../components/Icon.jsx';
 import ProfilePosts from '../components/ProfilePosts.jsx';
 import StudyBadge from '../components/StudyBadge.jsx';
+import { badgeCache } from '../hooks/useUserBadge.js';
 import { api } from '../lib/api.js';
 import '../styles/profile.css';
 
@@ -113,14 +114,18 @@ export default function Profile() {
     setProfile(null);
     setError(null);
     Promise.all([api(`/profiles/${id}`), api(`/follows/${id}/status`)])
-      .then(([p, st]) => alive && setProfile({
-        ...p,
-        is_following: Boolean(st?.is_following),
-        is_followed_by: Boolean(st?.is_followed_by),
-        is_mutual: !p.is_self && Boolean(st?.is_mutual),
-        followers_count: st?.followers_count ?? p.followers_count,
-        following_count: st?.following_count ?? p.following_count,
-      }))
+      .then(([p, st]) => {
+        if (!alive) return;
+        badgeCache.prime(p.id, p.badge); // bài đăng của người này ở cùng phiên khỏi phải hỏi lại
+        setProfile({
+          ...p,
+          is_following: Boolean(st?.is_following),
+          is_followed_by: Boolean(st?.is_followed_by),
+          is_mutual: !p.is_self && Boolean(st?.is_mutual),
+          followers_count: st?.followers_count ?? p.followers_count,
+          following_count: st?.following_count ?? p.following_count,
+        });
+      })
       .catch((e) => alive && setError(e));
     return () => { alive = false; };
   }, [id]);

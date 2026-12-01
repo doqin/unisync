@@ -180,6 +180,9 @@ export default function DocumentDetail() {
   // Tài liệu liên quan cùng môn: chỉ hiện mã môn (phần trước dấu gạch).
   const subjectCode = subject.split(' – ')[0];
 
+  // Nhận xét có nội dung (của mình đứng đầu nếu có), dùng cho khung "Nhận xét".
+  const withText = (doc?.reviews ?? []).filter((r) => r.comment);
+
   const PREVIEWABLE = ['pdf', 'png', 'jpg', 'webp'];
   const isImage = doc && ['png', 'jpg', 'webp'].includes(doc.file_type);
 
@@ -477,9 +480,22 @@ export default function DocumentDetail() {
                 <>
                   <span className="fs-5 fw-bold">{doc.rating_avg.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}/5</span>
                   <StarRating value={doc.rating_avg} />
-                  <span className="text-muted">({doc.rating_count} lượt đánh giá)</span>
+                  <button type="button" className="lib-all-ratings-btn" onClick={openAllRatings}>
+                    ({doc.rating_count} lượt đánh giá)
+                  </button>
                 </>
               ) : <span className="text-muted">Chưa có đánh giá</span>}
+              {doc.my_rating && !editingReview && (
+                <span className="lib-my-rating-inline ms-sm-auto">
+                  <span className="text-muted">Bạn:</span>
+                  <span className="lib-review-stars"><StarRating value={doc.my_rating} /></span>
+                  <button type="button" className="lib-review-edit"
+                    onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
+                    <ActionIcon name="edit" size={14} />
+                    Sửa
+                  </button>
+                </span>
+              )}
             </div>
             {(!doc.my_rating || editingReview) && (
             <Form className="lib-my-rating" onSubmit={rate}>
@@ -501,26 +517,6 @@ export default function DocumentDetail() {
               </div>
             </Form>
             )}
-            {doc.reviews?.length > 0 && (
-              <ul className="list-unstyled mb-0 mt-3 lib-review-list" aria-label="Nhận xét về tài liệu">
-                {doc.reviews.map((r) => {
-                  const mine = r.user_id === user?.id;
-                  if (mine && editingReview) return null; // đang sửa ở ô phía trên
-                  return (
-                    <DocReview key={r.user_id} review={r} mine={mine}
-                      emptyNote={mine ? 'Bạn chưa viết nhận xét.' : undefined}
-                      onEdit={mine ? () => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); } : undefined}
-                      onVote={(helpful) => voteReview(r.user_id, helpful)} />
-                  );
-                })}
-              </ul>
-            )}
-            {doc.rating_count > 0 && (
-              <button type="button" className="lib-all-ratings-btn mt-2" onClick={openAllRatings}>
-                Xem tất cả {doc.rating_count} lượt đánh giá
-                {doc.stars_only_count > 0 && <span className="text-muted fw-normal"> (gồm {doc.stars_only_count} lượt chỉ chấm sao)</span>}
-              </button>
-            )}
           </>
         )}
         </Card.Body>
@@ -535,6 +531,22 @@ export default function DocumentDetail() {
       <Row className="g-3 align-items-start">
         <Col xs={12} lg={twoColumns ? 8 : 12}>
           {content}
+          {doc && !loading && !editing && withText.length > 0 && (
+            <Card as="section" className="lib-panel mt-3" aria-labelledby="doc-reviews-title">
+              <Card.Body className="p-3 p-sm-4">
+                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <h2 id="doc-reviews-title" className="h6 fw-bold mb-0">Nhận xét ({withText.length})</h2>
+                  <button type="button" className="lib-all-ratings-btn" onClick={openAllRatings}>Xem tất cả</button>
+                </div>
+                <ul className="list-unstyled mb-0 lib-review-list">
+                  {withText.slice(0, 2).map((r) => (
+                    <DocReview key={r.user_id} review={r} mine={r.user_id === user?.id}
+                      onVote={(helpful) => voteReview(r.user_id, helpful)} />
+                  ))}
+                </ul>
+              </Card.Body>
+            </Card>
+          )}
           {doc && !loading && !editing && <DocComments key={doc.id} documentId={doc.id} />}
         </Col>
         {loading && (

@@ -818,3 +818,12 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-vote-btn:hover { border-color: rgba(var(--bs-primary-rgb), 0.4); color: var(--bs-primary); }
 .lib-vote-btn.active { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.1); color: var(--bs-primary); }
 .lib-vote-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Đánh giá gọn: "Bạn: ★★★★☆ Sửa" cùng dòng điểm trung bình; nhận xét trong khung riêng, ít khoảng trống hơn. */
+.lib-my-rating-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.lib-review-list .lib-review-item { padding: 12px 0; }
+.lib-review-list .lib-review-item:first-child { padding-top: 4px; }
+.lib-review-list .lib-review-item.is-mine { padding: 10px 12px; }
+.lib-review-list .lib-review-meta { margin-top: 4px; }
+.lib-review-list .lib-review-helpful-count { margin-top: 6px; }
+.lib-review-list .lib-review-vote { margin-top: 6px; }

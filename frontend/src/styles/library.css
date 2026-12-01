@@ -574,3 +574,18 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 
 /* Thẻ nền trắng, nổi trên nền xám của trang (Bootstrap mặc định lấy nền thẻ theo nền trang) */
 .library-page .card { --bs-card-bg: #fff; }
+
+/* Trang chi tiết: nhận xét, thảo luận, yêu thích, tài liệu liên quan */
+.library-page .lib-review-input { flex: 1 1 220px; width: auto; border-radius: 12px; }
+.lib-comment { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #eef0f5; }
+.lib-comment:first-child { border-top: 0; padding-top: 0; }
+.library-page .lib-favorite-on,
+.library-page .lib-favorite-on:hover:not(:disabled) { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+.lib-related {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid #e6e8ef; border-radius: 12px;
+  color: inherit; text-decoration: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+.lib-related:hover { color: inherit; border-color: #c7d2fe; background: #f8fafc; }
+.lib-related:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }

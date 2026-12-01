@@ -32,6 +32,8 @@ function fakeSupabase() {
     documents: [],
     document_ratings: [],
     reports: [],
+    document_favorites: [],
+    document_comments: [],
     profiles: [{ id: USER, full_name: 'Người dùng thử' }, { id: OTHER, full_name: 'Nguyễn Văn B' }],
   };
   const objects = {}; // path → { size, contentType, head }
@@ -50,6 +52,7 @@ function fakeSupabase() {
       eq: (k, v) => (filters.push([k, v]), q),
       in: (k, v) => (filters.push([k, v]), q),
       order: () => q,
+      limit: () => q,
       range: () => q,
       insert: (r) => ((row = r), (op = 'insert'), q),
       update: (p) => ((patch = p), (op = 'update'), q),
@@ -83,7 +86,7 @@ function fakeSupabase() {
           tables[table] = tables[table].filter((r) => !match(r));
           return Promise.resolve({ data: null, error: null }).then(ok, fail);
         }
-        return Promise.resolve({ data: rows(), error: null }).then(ok, fail);
+        return Promise.resolve({ data: rows(), error: null, count: rows().length }).then(ok, fail);
       },
     };
     return q;
@@ -110,6 +113,11 @@ function fakeSupabase() {
     if (name === 'increment_download') {
       const d = tables.documents.find((x) => x.id === args.p_id);
       if (d) d.download_count = (d.download_count ?? 0) + 1;
+      return { data: null, error: null };
+    }
+    if (name === 'increment_document_view') {
+      const d = tables.documents.find((x) => x.id === args.p_id);
+      if (d) d.view_count = (d.view_count ?? 0) + 1;
       return { data: null, error: null };
     }
     if (name !== 'search_documents') return { data: null, error: { message: 'unknown rpc' } };
@@ -596,4 +604,84 @@ test('detail: đọc reports lỗi (CSDL chưa có bảng) vẫn trả chi tiế
   const res = await fetch(`${base}/${doc.id}`);
   assert.equal(res.status, 200);
   assert.equal((await res.json()).my_report_pending, false);
+});
+
+// ───── Thẻ người đăng, nhận xét, lượt xem, yêu thích, thảo luận ─────
+
+const send = (method, path, body) => fetch(base + path, {
+  method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+});
+const detail = async (id) => (await fetch(`${base}/${id}`)).json();
+
+test('detail: kèm thông tin người đăng và số tài liệu của người đó', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  ownDoc({ uploader_id: OTHER });
+  ownDoc();
+  const body = await detail(doc.id);
+  assert.equal(body.uploader.id, OTHER);
+  assert.equal(body.uploader.full_name, 'Nguyễn Văn B');
+  assert.equal(body.uploader.document_count, 2);
+});
+
+test('rating: lưu nhận xét; không gửi comment thì giữ, null thì xóa, quá dài → 400', async () => {
+  const doc = ownDoc();
+  const put = (body) => send('PUT', `/${doc.id}/rating`, body);
+  assert.equal((await put({ stars: 5, comment: '  Rất hữu ích  ' })).status, 200);
+  await put({ stars: 4 });
+  let body = await detail(doc.id);
+  assert.equal(body.my_comment, 'Rất hữu ích');
+  assert.equal(body.reviews[0].stars, 4);
+  assert.equal(body.reviews[0].author.full_name, 'Người dùng thử');
+  await put({ stars: 4, comment: null });
+  body = await detail(doc.id);
+  assert.equal(body.my_comment, null);
+  assert.deepEqual(body.reviews, []);
+  assert.equal((await put({ stars: 4, comment: 'x'.repeat(501) })).status, 400);
+});
+
+test('view: mỗi lần gọi tăng view_count; GET chi tiết không tăng', async () => {
+  const doc = ownDoc({ view_count: 0 });
+  await detail(doc.id);
+  assert.equal((await send('POST', `/${doc.id}/view`)).status, 204);
+  assert.equal((await detail(doc.id)).view_count, 1);
+  assert.equal((await send('POST', `/${randomUUID()}/view`)).status, 404);
+});
+
+test('favorite: bật hai lần chỉ một bản ghi, tắt được, không đụng của người khác', async () => {
+  const doc = ownDoc();
+  sb.tables.document_favorites.push({ document_id: doc.id, user_id: OTHER });
+  assert.equal((await detail(doc.id)).is_favorite, false);
+  await send('PUT', `/${doc.id}/favorite`);
+  await send('PUT', `/${doc.id}/favorite`);
+  assert.equal(sb.tables.document_favorites.length, 2);
+  assert.equal((await detail(doc.id)).is_favorite, true);
+  await send('DELETE', `/${doc.id}/favorite`);
+  assert.deepEqual(sb.tables.document_favorites.map((f) => f.user_id), [OTHER]);
+});
+
+test('comments: gửi và xem danh sách; nội dung trống → 400', async () => {
+  const doc = ownDoc();
+  const res = await send('POST', `/${doc.id}/comments`, { content: '  Hay quá  ' });
+  assert.equal(res.status, 201);
+  const created = await res.json();
+  assert.equal(created.content, 'Hay quá');
+  assert.equal(created.author.full_name, 'Người dùng thử');
+  const list = await (await fetch(`${base}/${doc.id}/comments`)).json();
+  assert.equal(list.total, 1);
+  assert.equal(list.items[0].id, created.id);
+  assert.equal((await send('POST', `/${doc.id}/comments`, { content: '   ' })).status, 400);
+  assert.equal((await send('POST', `/${randomUUID()}/comments`, { content: 'a' })).status, 404);
+});
+
+test('comments: chỉ người viết hoặc Admin xóa được; sai tài liệu → 404', async () => {
+  const doc = ownDoc();
+  const other = ownDoc();
+  const comment = { id: randomUUID(), document_id: doc.id, author_id: OTHER, content: 'a', created_at: '2026-11-01T00:00:00Z' };
+  sb.tables.document_comments.push(comment);
+  const del = (docId) => send('DELETE', `/${docId}/comments/${comment.id}`);
+  assert.equal((await del(doc.id)).status, 403);
+  role = 'admin';
+  assert.equal((await del(other.id)).status, 404);
+  assert.equal((await del(doc.id)).status, 204);
+  assert.equal(sb.tables.document_comments.length, 0);
 });

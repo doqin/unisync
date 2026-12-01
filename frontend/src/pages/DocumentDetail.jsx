@@ -10,8 +10,10 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { pushRecent, removeRecent } from '../lib/recent.js';
 import StarRating from '../components/StarRating.jsx';
 import BackLink from '../components/BackLink.jsx';
-import DocCard from '../components/DocCard.jsx';
+import DocComments from '../components/DocComments.jsx';
+import DocUploaderCard from '../components/DocUploaderCard.jsx';
 import ErrorRetry from '../components/ErrorRetry.jsx';
+import Avatar from '../components/Avatar.jsx';
 import FileBadge from '../components/FileBadge.jsx';
 import '../styles/library.css';
 
@@ -36,10 +38,11 @@ const ICONS = {
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   link: 'M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5',
 };
-const ActionIcon = ({ name, size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const ActionIcon = ({ name, size = 18, filled = false }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={ICONS[name]} />
   </svg>
 );
@@ -76,6 +79,7 @@ export default function DocumentDetail() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
   const [related, setRelated] = useState([]); // tài liệu khác cùng môn
+  const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
   const [reportErr, setReportErr] = useState('');
@@ -89,6 +93,7 @@ export default function DocumentDetail() {
         setDoc(d);
         pushRecent(d);
         setForm({ title: d.title, description: d.description ?? '' });
+        setReview({ stars: d.my_rating ?? 0, comment: d.my_comment ?? '' });
         const s = subjects.find((x) => x.id === d.group_id);
         setSubject(s ? (s.code ? `${s.code} – ${s.name}` : s.name) : '');
       })
@@ -161,6 +166,9 @@ export default function DocumentDetail() {
     return () => { alive = false; };
   }, [doc?.id, doc?.group_id]);
 
+  // Tài liệu liên quan cùng môn: chỉ hiện mã môn (phần trước dấu gạch).
+  const subjectCode = subject.split(' – ')[0];
+
   const PREVIEWABLE = ['pdf', 'png', 'jpg', 'webp'];
   const isImage = doc && ['png', 'jpg', 'webp'].includes(doc.file_type);
 
@@ -193,26 +201,59 @@ export default function DocumentDetail() {
     }
   }
 
-  // Tô sao và báo đã ghi nhận ngay khi bấm (lưu lên server mất 1–2 giây), lỗi thì trả lại như cũ.
-  // rateSeq: bấm liên tiếp nhiều lần thì chỉ lấy kết quả của lần bấm cuối.
+  // Hiện đánh giá và báo đã ghi nhận ngay khi gửi (lưu lên server mất 1–2 giây), lỗi thì trả lại như cũ.
+  // rateSeq: gửi liên tiếp nhiều lần thì chỉ lấy kết quả của lần cuối.
   const rateSeq = useRef(0);
-  async function rate(stars) {
+  async function rate(e) {
+    e.preventDefault();
+    const { stars } = review;
+    if (!stars) return;
     const seq = ++rateSeq.current;
-    const before = doc.my_rating;
+    const before = { my_rating: doc.my_rating, my_comment: doc.my_comment };
+    const body = { stars };
+    const comment = review.comment.trim();
+    // Chỉ gửi nhận xét khi có thay đổi (rỗng = xóa nhận xét cũ).
+    if (comment !== (doc.my_comment ?? '')) body.comment = comment || null;
     setErr('');
-    setDoc((d) => ({ ...d, my_rating: stars }));
+    setDoc((d) => ({ ...d, my_rating: stars, my_comment: comment || null }));
     setNotice('Đã ghi nhận đánh giá của bạn');
     try {
-      await api(`/documents/${id}/rating`, { method: 'PUT', body: { stars } });
-      const fresh = await api(`/documents/${id}`); // cập nhật điểm trung bình và số lượt
+      await api(`/documents/${id}/rating`, { method: 'PUT', body });
+      const fresh = await api(`/documents/${id}`); // cập nhật điểm trung bình, số lượt và nhận xét
       if (seq === rateSeq.current) setDoc(fresh);
-    } catch (e) {
+    } catch (e2) {
       if (seq !== rateSeq.current) return;
-      setDoc((d) => ({ ...d, my_rating: before }));
+      setDoc((d) => ({ ...d, ...before }));
       setNotice('');
-      setErr(`Chưa lưu được đánh giá: ${e.message}`);
+      setErr(`Chưa lưu được đánh giá: ${e2.message}`);
     }
   }
+
+  // Đổi trạng thái yêu thích ngay khi bấm; favSeq bỏ qua lỗi của lần bấm cũ.
+  const favSeq = useRef(0);
+  async function toggleFavorite() {
+    const seq = ++favSeq.current;
+    const next = !doc.is_favorite;
+    setErr('');
+    setDoc((d) => ({ ...d, is_favorite: next }));
+    setNotice(next ? 'Đã thêm vào yêu thích' : 'Đã bỏ yêu thích');
+    try {
+      await api(`/documents/${id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
+    } catch (e) {
+      if (seq !== favSeq.current) return;
+      setDoc((d) => ({ ...d, is_favorite: !next }));
+      setNotice('');
+      setErr(`Chưa lưu được yêu thích: ${e.message}`);
+    }
+  }
+
+  // Đếm một lượt xem cho mỗi lần mở trang (ref chặn effect chạy hai lần ở chế độ dev).
+  const viewed = useRef('');
+  useEffect(() => {
+    if (viewed.current === id) return;
+    viewed.current = id;
+    api(`/documents/${id}/view`, { method: 'POST' }).catch(() => {});
+  }, [id]);
 
   function openReport() {
     setReportForm(EMPTY_REPORT); setReportErr(''); setReportOpen(true);
@@ -333,6 +374,12 @@ export default function DocumentDetail() {
               <span>{formatSize(doc.file_size)}</span>
               <span aria-hidden="true">•</span>
               <span>{doc.download_count ?? 0} lượt tải</span>
+              {doc.view_count != null && (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <span>{doc.view_count} lượt xem</span>
+                </>
+              )}
             </div>
             {doc.description ? <p className="text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{doc.description}</p>
               : <p className="text-muted fst-italic mb-0">Không có mô tả.</p>}
@@ -347,10 +394,32 @@ export default function DocumentDetail() {
                 </>
               ) : <span className="text-muted">Chưa có đánh giá</span>}
             </div>
-            <div className="lib-my-rating">
+            <Form className="lib-my-rating" onSubmit={rate}>
               <div className="lib-my-rating-label">Đánh giá của bạn</div>
-              <StarRating value={doc.my_rating ?? 0} onChange={rate} label="Đánh giá của bạn" />
-            </div>
+              <div className="d-flex align-items-center flex-wrap gap-2">
+                <StarRating value={review.stars} onChange={(stars) => setReview((r) => ({ ...r, stars }))} label="Đánh giá của bạn" />
+                <Form.Control className="lib-review-input" value={review.comment} maxLength={500}
+                  onChange={(e) => setReview((r) => ({ ...r, comment: e.target.value }))}
+                  placeholder="Viết nhận xét của bạn tại đây…" aria-label="Nhận xét của bạn" />
+                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>Gửi đánh giá</Button>
+              </div>
+            </Form>
+            {doc.reviews?.length > 0 && (
+              <ul className="list-unstyled mb-0 mt-3" aria-label="Nhận xét về tài liệu">
+                {doc.reviews.map((r) => (
+                  <li key={r.user_id} className="lib-comment">
+                    <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
+                    <div className="lib-min-w-0">
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
+                        <StarRating value={r.stars} />
+                      </div>
+                      <div className="text-break">{r.comment}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
         </Card.Body>
@@ -361,9 +430,12 @@ export default function DocumentDetail() {
   return (
     <Container className="py-4 library-page" style={{ maxWidth: twoColumns ? 1080 : 720 }}>
       <BackLink />
-      {/* Từ 992px: nội dung bên trái, thao tác và tài liệu cùng môn bên phải; màn hình nhỏ xếp một cột. */}
+      {/* Từ 992px: nội dung và thảo luận bên trái, thao tác, tài liệu liên quan và người đăng bên phải; màn hình nhỏ xếp một cột. */}
       <Row className="g-3 align-items-start">
-        <Col xs={12} lg={twoColumns ? 8 : 12}>{content}</Col>
+        <Col xs={12} lg={twoColumns ? 8 : 12}>
+          {content}
+          {doc && !loading && !editing && <DocComments key={doc.id} documentId={doc.id} />}
+        </Col>
         {loading && (
           <Col xs={12} lg={4} aria-hidden="true">
             <Card className="lib-panel mb-3">
@@ -411,6 +483,11 @@ export default function DocumentDetail() {
                       Tệp {doc.file_type.toUpperCase()} không xem trước được trên trình duyệt, hãy tải xuống để xem.
                     </div>
                   )}
+                  <Button variant="outline-secondary" className={`lib-action lib-action-soft ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
+                    onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}>
+                    <ActionIcon name="heart" filled={doc.is_favorite} />
+                    {doc.is_favorite ? 'Đã yêu thích' : 'Yêu thích'}
+                  </Button>
                   <div className="lib-action-row mt-1">
                     <Button variant="outline-secondary" className="lib-action lib-action-sm" onClick={copyLink} disabled={busy !== ''}>
                       <ActionIcon name="link" />
@@ -449,14 +526,26 @@ export default function DocumentDetail() {
               </Card>
             )}
             {related.length > 0 && (
-              <section className="card lib-panel p-3" aria-label="Tài liệu cùng môn">
-                <h2 className="h6 fw-bold mb-3">Tài liệu cùng môn</h2>
+              <section className="card lib-panel p-3 mb-3" aria-label="Tài liệu liên quan">
+                <h2 className="h6 fw-bold mb-3">Tài liệu liên quan</h2>
                 <div className="d-grid gap-2">
                   {related.map((d) => (
-                    <DocCard key={d.id} doc={d} subject={subject} view="list" compact />
+                    <Link key={d.id} to={`/library/${d.id}`} className="lib-related">
+                      <span className="lib-min-w-0">
+                        <span className="d-block fw-semibold text-truncate" title={d.title}>{d.title}</span>
+                        <span className="d-block small text-muted">
+                          {[subjectCode, `${d.download_count ?? 0} lượt tải`].filter(Boolean).join(' • ')}
+                        </span>
+                      </span>
+                      <span className={`lib-type-pill lib-file-${d.file_type}`}>{d.file_type.toUpperCase()}</span>
+                    </Link>
                   ))}
                 </div>
               </section>
+            )}
+            {doc.uploader && (
+              <DocUploaderCard uploader={doc.uploader}
+                onToast={(t) => (t.error ? setErr(t.text) : setNotice(t.text))} />
             )}
           </Col>
         )}

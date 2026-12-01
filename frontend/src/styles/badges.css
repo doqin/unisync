@@ -1,0 +1,8 @@
+/* Huy hiệu cột mốc học tập: nền nhạt, chữ đậm để đủ tương phản. */
+.study-badge { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; vertical-align: middle; border: 1px solid transparent; }
+.study-badge--tier1 { background: #f6e7d8; color: #6b3f12; border-color: #e3c4a3; }
+.study-badge--tier2 { background: #e8ecf0; color: #36424e; border-color: #c4ccd5; }
+.study-badge--tier3 { background: #fff1c2; color: #6b4a00; border-color: #ecd27a; }
+.study-badge--tier4 { background: #dff3ff; color: #0b4f77; border-color: #8fd0f5; }
+.study-badge--locked { background: transparent; color: var(--bs-secondary-color); border: 1px dashed var(--bs-border-color); }

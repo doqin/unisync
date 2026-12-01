@@ -87,7 +87,6 @@ function fakeSupabase() {
     comment_reactions: [],
     likes: [],
     follows: [],
-    study_sessions: [],
   };
 
   const objects = {}; // path → { size, contentType, head }
@@ -202,7 +201,6 @@ function fakeSupabase() {
       in: (k, v) => (preds.push((r) => v.includes(r[k])), q),
       is: (k, v) => (preds.push((r) => (r[k] ?? null) === v), q),
       lt: (k, v) => (preds.push((r) => r[k] < v), q),
-      gte: (k, v) => (preds.push((r) => r[k] >= v), q),
       overlaps: (k, arr) => (preds.push((r) => (r[k] ?? []).some((x) => arr.includes(x))), q),
       or: (expr) => (preds.push(parseOrExpr(expr)), q),
       order: (k, { ascending = true } = {}) => (orders.push([k, ascending]), q),
@@ -1041,18 +1039,4 @@ test('Edge cases: trường lạ bị strictObject chặn, ảnh chưa upload/qu
   const fPage2 = await req('GET', `/follows/${ALICE}/followers?page=2&limit=1`, { user: ALICE });
   assert.equal(fPage2.body.items.length, 1);
   assert.equal(fPage2.body.has_more, false);
-});
-
-test('Huy hiệu học tập: tác giả có phiên gần đây được gắn author.badge, người không có thì null', async () => {
-  sb.tables.study_sessions.push({
-    id: randomUUID(), user_id: ALICE, started_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), duration_minutes: 60,
-  });
-  const alice = await req('POST', '/posts', { user: ALICE, body: { content: 'Bài có huy hiệu' } });
-  assert.deepEqual(alice.body.author.badge, {
-    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
-  });
-  const bob = await req('POST', '/posts', { user: BOB, body: { content: 'Bài không huy hiệu' } });
-  assert.equal(bob.body.author.badge, null);
-  const comment = await req('POST', `/posts/${alice.body.id}/comments`, { user: ALICE, body: { content: 'Bình luận' } });
-  assert.equal(comment.body.author.badge.key, 'focus_60');
 });

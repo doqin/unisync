@@ -34,7 +34,6 @@ function fakeSupabase() {
     reports: [],
     document_favorites: [],
     document_comments: [],
-    study_sessions: [],
     profiles: [{ id: USER, full_name: 'Người dùng thử' }, { id: OTHER, full_name: 'Nguyễn Văn B' }],
   };
   const objects = {}; // path → { size, contentType, head }
@@ -52,7 +51,6 @@ function fakeSupabase() {
       select: () => q,
       eq: (k, v) => (filters.push([k, v]), q),
       in: (k, v) => (filters.push([k, v]), q),
-      gte: () => q, // study_sessions (huy hiệu) luôn rỗng ở đây
       order: () => q,
       limit: () => q,
       range: () => q,

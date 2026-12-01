@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Container } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
+import BackButton from '../components/BackButton.jsx';
 import ChangePassword from '../components/ChangePassword.jsx';
 import PomodoroSettings from '../components/PomodoroSettings.jsx';
 import ProfileSettings from '../components/ProfileSettings.jsx';
@@ -10,7 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 
 export default function Settings() {
-  const { setProfile: syncNavbarProfile } = useAuth();
+  const { user, setProfile: syncNavbarProfile } = useAuth();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
 
@@ -22,6 +23,8 @@ export default function Settings() {
 
   return (
     <Container className="py-4" style={{ maxWidth: 720 }}>
+      {/* Về trang vừa đứng (ví dụ trang hồ sơ khi bấm "Sửa hồ sơ"); mở thẳng link thì về hồ sơ của mình. */}
+      <BackButton fallback={user ? `/u/${user.id}` : '/home'} className="mb-3" />
       <h1 className="h3 mb-4">Cài đặt</h1>
       <AsyncState loading={!profile && !error} error={error} onRetry={load} errorTitle="Không tải được hồ sơ">
         {profile && <ProfileSettings profile={profile} onChange={(p) => { setProfile(p); syncNavbarProfile(p); }} />}

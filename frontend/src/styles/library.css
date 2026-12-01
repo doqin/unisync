@@ -644,35 +644,3 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 }
 .lib-notice-close:hover { opacity: 1; background: rgba(225, 29, 72, 0.1); }
 .lib-notice-close:focus-visible { outline: 2px solid #e11d48; outline-offset: 1px; }
-
-/* Bình luận kiểu bong bóng: tên và nội dung trong khung xám, thời gian bên dưới, menu ⋯ bên cạnh. */
-.lib-fb-comment { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
-.lib-bubble { min-width: 0; padding: 8px 14px; border-radius: 18px; background: #f0f2f5; }
-.lib-bubble-name { display: block; font-weight: 600; color: var(--bs-body-color); text-decoration: none; }
-.lib-bubble-name:hover { text-decoration: underline; }
-.lib-comment-meta { padding: 2px 14px 0; font-size: 0.75rem; color: #64748b; }
-.lib-comment-link { padding: 0; border: 0; background: none; color: var(--bs-primary); }
-.lib-comment-more {
-  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px;
-  border: 0; border-radius: 50%; background: transparent; color: #64748b;
-}
-.lib-comment-more:hover, .lib-comment-more[aria-expanded="true"] { background: #f0f2f5; color: #1e293b; }
-.lib-comment-more:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
-/* Có chuột: nút ⋯ chỉ hiện khi rê vào bình luận (vẫn hiện khi dùng bàn phím). Cảm ứng: luôn hiện. */
-@media (hover: hover) {
-  .lib-comment-menu { opacity: 0; transition: opacity 0.15s ease; }
-  .lib-fb-comment:hover .lib-comment-menu,
-  .lib-comment-menu:focus-within,
-  .lib-comment-menu.show { opacity: 1; }
-}
-.library-page .lib-comment-input { resize: none; border-radius: 18px; }
-.lib-comment-reply { margin-left: 12px; padding: 0; border: 0; background: none; font-weight: 600; color: #475569; }
-.lib-comment-reply:hover { text-decoration: underline; }
-.lib-replies { margin-left: 46px; }
-.lib-send {
-  display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px;
-  border: 0; border-radius: 50%; background: transparent; color: var(--bs-primary);
-}
-.lib-send:hover:not(:disabled) { background: #eef2ff; }
-.lib-send:disabled { color: #cbd5e1; }
-.lib-send:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }

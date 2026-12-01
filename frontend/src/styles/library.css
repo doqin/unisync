@@ -868,3 +868,13 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-preview-full:hover { background: #f1f5f9; color: #0f172a; }
 .lib-preview-full:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
 @media (max-width: 767.98px) { .lib-preview-header .btn-close { margin-left: auto; } }
+
+/* Rê chuột hàng nút phụ: KHÔNG đổi sang viền màu + nền nhạt. Chỉ nhấc nhẹ, bóng xám, viền xám đậm hơn; chữ giữ màu của nút. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-secondary.btn:not(.lib-favorite):hover:not(:disabled) { border-color: #cbd5e1; background: #fff; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-secondary.btn:not(.lib-favorite):hover:not(:disabled) { color: #0f172a; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn:hover:not(:disabled) { color: #1e293b; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.lib-favorite-on.btn:hover:not(:disabled) { color: #db2777; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn:hover:not(:disabled) { color: #dc2626; }

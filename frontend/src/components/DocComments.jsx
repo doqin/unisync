@@ -245,7 +245,7 @@ export default function DocComments({ documentId }) {
             <CommentInput value={text} onChange={setText} onSubmit={send} disabled={!items}
               placeholder="Viết bình luận hoặc câu hỏi thảo luận…" aria-label="Nội dung bình luận" />
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
-              <span className="small text-body-secondary">{text.length}/1000 · Enter để gửi, Shift + Enter xuống dòng</span>
+              <span className="small text-body-secondary">{text.length}/1000</span>
               <Button type="submit" size="sm" disabled={!text.trim() || sending || !items}>Gửi bình luận</Button>
             </div>
           </div>

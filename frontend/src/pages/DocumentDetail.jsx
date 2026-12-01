@@ -163,7 +163,7 @@ export default function DocumentDetail() {
     setRelated(null); // đang tải: chưa hiện khối
     api(`/documents?group_id=${doc.group_id}&page=1`)
       .then((r) => { if (alive) setRelated(r.items.filter((d) => d.id !== doc.id).slice(0, 4)); })
-      .catch(() => alive && setRelated([]));
+      .catch(() => alive && setRelated(null));
     return () => { alive = false; };
   }, [doc?.id, doc?.group_id]);
 

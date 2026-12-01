@@ -18,6 +18,7 @@ import {
   IMAGES_BUCKET, buildAvatarPath, checkDeclaredAvatar, checkStoredAvatar, parseAvatarPath, signAvatar,
 } from '../lib/avatar.js';
 import { hydratePosts } from '../lib/posts.js';
+import { loadEarnedBadges } from '../lib/badges.js';
 import { validate } from '../middleware/validate.js';
 import { uploadLimiter } from '../middleware/rateLimit.js';
 
@@ -155,12 +156,16 @@ export function createProfilesRouter({ db = supabaseAdmin, readHead = readHeadFr
       if (error) throw error;
       if (!profile) throw notFound('Không tìm thấy người dùng');
 
-      const [followers, following] = await Promise.all([
+      const [followers, following, badges] = await Promise.all([
         countWhere(sb, 'follows', 'followee_id', profile.id),
         countWhere(sb, 'follows', 'follower_id', profile.id),
+        loadEarnedBadges(sb, profile.id),
       ]);
+      const badge = badges.reduce((top, b) => (!top || b.tier > top.tier ? b : top), null); // bằng bậc → giữ cái đứng trước trong danh mục
       const signed = await signAvatar(sb, profile);
-      res.json({ ...signed, followers_count: followers, following_count: following, is_self: profile.id === req.user.id });
+      res.json({
+        ...signed, followers_count: followers, following_count: following, is_self: profile.id === req.user.id, badge, badges,
+      });
     } catch (e) {
       next(e);
     }

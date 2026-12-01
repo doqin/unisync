@@ -62,6 +62,13 @@ const editSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v || null)),
 }).refine((b) => Object.keys(b).length > 0, { message: 'Không có thông tin nào để sửa' });
 
+const voteParams = z.object({
+  id: z.uuid('Tài liệu không hợp lệ'),
+  userId: z.uuid('Đánh giá không hợp lệ'),
+});
+// true: hữu ích, false: không hữu ích, null: bỏ phiếu.
+const voteSchema = z.object({ helpful: z.boolean().nullable() });
+
 const ratingSchema = z.object({
   stars: z.number().int().min(1, 'Số sao từ 1 đến 5').max(5, 'Số sao từ 1 đến 5'),
   // Không gửi = giữ nhận xét cũ; null hoặc chuỗi rỗng = xóa nhận xét.
@@ -161,6 +168,25 @@ const ratingDistribution = (ratings) => {
   for (const x of ratings) dist[x.stars] += 1;
   return dist;
 };
+
+/** Gắn số người thấy hữu ích và phiếu của người đang xem vào từng đánh giá. Lỗi (chưa có bảng) thì bỏ qua. */
+async function withVotes(sb, documentId, me, reviews) {
+  if (!reviews.length) return reviews;
+  const { data, error } = await sb.from('document_rating_votes').select('rater_id, voter_id, helpful')
+    .eq('document_id', documentId);
+  if (error) {
+    console.error('Đọc document_rating_votes thất bại:', error.message);
+    return reviews.map((r) => ({ ...r, helpful_count: 0, my_vote: null }));
+  }
+  return reviews.map((r) => {
+    const votes = data.filter((v) => v.rater_id === r.user_id);
+    return {
+      ...r,
+      helpful_count: votes.filter((v) => v.helpful).length,
+      my_vote: votes.find((v) => v.voter_id === me)?.helpful ?? null,
+    };
+  });
+}
 
 /** CSDL chưa có cột mới (chưa chạy migration): Postgres 42703 hoặc PostgREST PGRST204. */
 const missingColumn = (error) => ['42703', 'PGRST204'].includes(error?.code);
@@ -369,7 +395,7 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         ...summarizeRatings(ratings),
         my_rating: ratings.find((x) => x.user_id === req.user.id)?.stars ?? null,
         my_comment: ratings.find((x) => x.user_id === req.user.id)?.comment ?? null,
-        reviews: await loadReviews(sb, ratings, req.user.id),
+        reviews: await withVotes(sb, doc.id, req.user.id, await loadReviews(sb, ratings, req.user.id)),
         rating_dist: ratingDistribution(ratings),
         // Lượt của người khác chỉ chấm sao (không nằm trong danh sách nhận xét), để giao diện ghi chú cho khớp số lượt.
         stars_only_count: ratings.filter((x) => x.user_id !== req.user.id && !x.comment).length,
@@ -477,12 +503,35 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       const sorted = [...data].sort((a, b) => at(b).localeCompare(at(a)));
       const authors = await loadSignedAuthors(sb, sorted.map((x) => x.user_id));
       res.json({
-        items: sorted.map((x) => ({
+        items: await withVotes(sb, doc.id, req.user.id, sorted.map((x) => ({
           user_id: x.user_id, stars: x.stars, comment: x.comment ?? null,
           created_at: x.created_at ?? null, updated_at: x.updated_at ?? null,
           author: authors.get(x.user_id) ?? null,
-        })),
+        }))),
       });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Đánh dấu một đánh giá là hữu ích / không hữu ích; helpful: null để bỏ phiếu. Không tự chấm đánh giá của mình.
+  r.put('/:id/ratings/:userId/vote', validate({ params: voteParams, body: voteSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { id, userId } = req.params;
+      if (userId === req.user.id) throw badRequest('Không thể chấm đánh giá của chính bạn');
+      const { data: rating, error } = await sb.from('document_ratings').select('user_id')
+        .eq('document_id', id).eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      if (!rating) throw notFound('Không tìm thấy đánh giá');
+      const key = { document_id: id, rater_id: userId, voter_id: req.user.id };
+      const { helpful } = req.body;
+      const { error: vErr } = helpful === null
+        ? await sb.from('document_rating_votes').delete()
+          .eq('document_id', id).eq('rater_id', userId).eq('voter_id', req.user.id)
+        : await sb.from('document_rating_votes').upsert({ ...key, helpful }, { onConflict: 'document_id,rater_id,voter_id' });
+      if (vErr) throw vErr;
+      res.json({ my_vote: helpful });
     } catch (e) {
       next(e);
     }

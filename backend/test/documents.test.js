@@ -34,6 +34,7 @@ function fakeSupabase() {
     reports: [],
     document_favorites: [],
     document_comments: [],
+    document_rating_votes: [],
     profiles: [{ id: USER, full_name: 'Người dùng thử' }, { id: OTHER, full_name: 'Nguyễn Văn B' }],
   };
   const objects = {}; // path → { size, contentType, head }
@@ -773,4 +774,24 @@ test('ratings: trả đủ người đã đánh giá, kể cả chỉ chấm sao
   assert.deepEqual(body.items.map((x) => x.author?.full_name).sort(), ['Người dùng thử', 'Nguyễn Văn B'].sort());
   assert.equal(body.items.find((x) => x.user_id === OTHER).comment, null);
   assert.equal((await fetch(`${base}/${randomUUID()}/ratings`)).status, 404);
+});
+
+test('vote: chấm hữu ích, đổi ý, bỏ phiếu; không tự chấm; đánh giá không có → 404', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 4, comment: 'hay' });
+  const vote = (userId, helpful) => send('PUT', `/${doc.id}/ratings/${userId}/vote`, { helpful });
+  const review = async () => (await detail(doc.id)).reviews.find((r) => r.user_id === OTHER);
+
+  assert.equal((await vote(OTHER, true)).status, 200);
+  assert.deepEqual([(await review()).helpful_count, (await review()).my_vote], [1, true]);
+  await vote(OTHER, false);
+  assert.deepEqual([(await review()).helpful_count, (await review()).my_vote], [0, false]);
+  assert.equal(sb.tables.document_rating_votes.length, 1);
+  await vote(OTHER, null);
+  assert.equal(sb.tables.document_rating_votes.length, 0);
+
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: USER, stars: 5 });
+  assert.equal((await vote(USER, true)).status, 400);
+  assert.equal((await vote(randomUUID(), true)).status, 404);
+  assert.equal((await send('PUT', `/${doc.id}/ratings/${OTHER}/vote`, { helpful: 'có' })).status, 400);
 });

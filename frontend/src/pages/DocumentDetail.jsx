@@ -6,12 +6,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, Col, Container, Form, Modal, Row } from 'react-bootstrap';
 import { api } from '../lib/api.js';
 import { formatSize } from '../lib/files.js';
-import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { pushRecent, removeRecent } from '../lib/recent.js';
 import StarRating from '../components/StarRating.jsx';
 import BackLink from '../components/BackLink.jsx';
 import DocComments from '../components/DocComments.jsx';
+import DocReview from '../components/DocReview.jsx';
 import DocUploaderCard from '../components/DocUploaderCard.jsx';
 import ErrorRetry from '../components/ErrorRetry.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -271,6 +271,33 @@ export default function DocumentDetail() {
     }
   }
 
+  // Chấm "hữu ích" cho một đánh giá: đổi ngay ở cả danh sách ngoài trang và trong hộp "tất cả đánh giá", lỗi thì trả lại.
+  const voteSeq = useRef({});
+  async function voteReview(raterId, helpful) {
+    const seq = (voteSeq.current[raterId] ?? 0) + 1;
+    voteSeq.current[raterId] = seq;
+    const find = (list) => list?.find((r) => r.user_id === raterId);
+    const before = find(doc.reviews) ?? find(allRatings?.items);
+    if (!before) return;
+    const prev = { my_vote: before.my_vote ?? null, helpful_count: before.helpful_count ?? 0 };
+    const patch = (values) => {
+      const apply = (list) => list?.map((r) => (r.user_id === raterId ? { ...r, ...values } : r));
+      setDoc((d) => ({ ...d, reviews: apply(d.reviews) }));
+      setAllRatings((cur) => (cur?.items ? { ...cur, items: apply(cur.items) } : cur));
+    };
+    patch({
+      my_vote: helpful,
+      helpful_count: prev.helpful_count - (prev.my_vote === true ? 1 : 0) + (helpful === true ? 1 : 0),
+    });
+    try {
+      await api(`/documents/${id}/ratings/${raterId}/vote`, { method: 'PUT', body: { helpful } });
+    } catch (e) {
+      if (voteSeq.current[raterId] !== seq) return;
+      patch(prev);
+      setErr(`Chưa lưu được: ${e.message}`);
+    }
+  }
+
   // Hộp "Xem tất cả đánh giá": mở ngay với khung chờ, tải danh sách đầy đủ ở sau.
   async function openAllRatings() {
     setRatingFilter(0);
@@ -475,38 +502,15 @@ export default function DocumentDetail() {
             </Form>
             )}
             {doc.reviews?.length > 0 && (
-              <ul className="list-unstyled mb-0 mt-3" aria-label="Nhận xét về tài liệu">
+              <ul className="list-unstyled mb-0 mt-3 lib-review-list" aria-label="Nhận xét về tài liệu">
                 {doc.reviews.map((r) => {
                   const mine = r.user_id === user?.id;
                   if (mine && editingReview) return null; // đang sửa ở ô phía trên
-                  const at = r.updated_at ?? r.created_at;
                   return (
-                    <li key={r.user_id} className={`lib-comment ${mine ? 'lib-review-mine' : ''}`}>
-                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
-                      <div className="lib-min-w-0 flex-grow-1">
-                        <div className="d-flex align-items-center gap-2 flex-wrap">
-                          <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
-                          {mine && <span className="lib-you-badge">Bạn</span>}
-                          <StarRating value={r.stars} />
-                          {at && (
-                            <span className="small text-muted">
-                              <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
-                              {r.updated_at && ' · đã chỉnh sửa'}
-                            </span>
-                          )}
-                          {mine && (
-                            <button type="button" className="lib-review-edit ms-auto"
-                              onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
-                              <ActionIcon name="edit" size={14} />
-                              Sửa
-                            </button>
-                          )}
-                        </div>
-                        {r.comment
-                          ? <div className="text-break">{r.comment}</div>
-                          : mine && <div className="small text-muted fst-italic">Bạn chưa viết nhận xét.</div>}
-                      </div>
-                    </li>
+                    <DocReview key={r.user_id} review={r} mine={mine}
+                      emptyNote={mine ? 'Bạn chưa viết nhận xét.' : undefined}
+                      onEdit={mine ? () => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); } : undefined}
+                      onVote={(helpful) => voteReview(r.user_id, helpful)} />
                   );
                 })}
               </ul>
@@ -755,35 +759,11 @@ export default function DocumentDetail() {
             </div>
           )}
           {allRatings?.items && (
-            <ul className="list-unstyled mb-0">
-              {allRatings.items.filter((x) => !ratingFilter || x.stars === ratingFilter).map((r) => {
-                const at = r.updated_at ?? r.created_at;
-                return (
-                  <li key={r.user_id} className="lib-comment">
-                    <Link to={`/u/${r.user_id}`} aria-hidden="true" tabIndex={-1}>
-                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
-                    </Link>
-                    <div className="lib-min-w-0 flex-grow-1">
-                      <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <Link to={`/u/${r.user_id}`} className="fw-semibold text-body text-decoration-none">
-                          {r.author?.full_name ?? 'Người dùng'}
-                        </Link>
-                        {r.user_id === user?.id && <span className="lib-you-badge">Bạn</span>}
-                        <StarRating value={r.stars} />
-                        {at && (
-                          <span className="small text-muted">
-                            <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
-                            {r.updated_at && ' · đã chỉnh sửa'}
-                          </span>
-                        )}
-                      </div>
-                      {r.comment
-                        ? <div className="text-break">{r.comment}</div>
-                        : null}
-                    </div>
-                  </li>
-                );
-              })}
+            <ul className="list-unstyled mb-0 lib-review-list">
+              {allRatings.items.filter((x) => !ratingFilter || x.stars === ratingFilter).map((r) => (
+                <DocReview key={r.user_id} review={r} mine={r.user_id === user?.id}
+                  onVote={(helpful) => voteReview(r.user_id, helpful)} />
+              ))}
             </ul>
           )}
         </Modal.Body>

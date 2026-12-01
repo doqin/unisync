@@ -1,21 +1,22 @@
 // Thảo luận dưới tài liệu – phụ trách: Đức Trọng (ImDT06).
-// Giao diện cùng kiểu bình luận ở Trang chủ (dùng lại class soc-* trong social.css, không sửa file đó).
-// Enter để gửi, Shift+Enter xuống dòng. Trả lời một cấp. Menu ⋯: sửa (người viết), xóa (người viết hoặc Admin).
+// Kiểu Facebook: bong bóng xám, dòng "thời gian · Trả lời" bên dưới, phản hồi một cấp nối bằng nhánh cây,
+// thu gọn thành "Xem N phản hồi". Enter để gửi, Shift+Enter xuống dòng, Esc để hủy.
+// Menu ⋯: chỉnh sửa (người viết), xóa (người viết hoặc Admin).
 // Gửi và sửa hiện ngay, lưu ở sau; lỗi thì trả lại như cũ và giữ nội dung đã nhập.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Dropdown, Form, Modal } from 'react-bootstrap';
+import { Alert, Button, Card, Dropdown, Modal } from 'react-bootstrap';
 import { api } from '../lib/api.js';
-import { parseCommentSegments } from '../lib/mentions.js';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Avatar from './Avatar.jsx';
-import '../styles/social.css';
 
-/** Ô nhập tự cao theo số dòng. `isComposing`: Enter đang chốt chữ của bộ gõ thì không gửi. */
-function CommentInput({ value, onChange, onSubmit, onCancel, ...props }) {
+const MAX = 1000;
+
+/** Ô nhập bo tròn có nút gửi bên trong, tự cao theo số dòng (tối đa 6). */
+function PillInput({ value, onChange, onSubmit, onCancel, disabled, sendLabel = 'Gửi', ...props }) {
   function onKeyDown(e) {
-    if (e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing) return; // Enter đang chốt chữ của bộ gõ tiếng Việt
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       onSubmit();
@@ -24,17 +25,29 @@ function CommentInput({ value, onChange, onSubmit, onCancel, ...props }) {
       onCancel();
     }
   }
-  const rows = Math.min(Math.max(value.split('\n').length, 2), 6);
+  const rows = Math.min(value.split('\n').length, 6);
+  const canSend = Boolean(value.trim()) && !disabled;
   return (
-    <Form.Control as="textarea" rows={rows} maxLength={1000} className="soc-textarea-fixed"
-      value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown}
-      // Mở ô có sẵn chữ (trả lời, sửa) thì đặt con trỏ ở cuối.
-      onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)} {...props} />
+    <div className={`lib-pill ${disabled ? 'is-disabled' : ''}`}>
+      <textarea rows={rows} maxLength={MAX} className="lib-pill-input" value={value} disabled={disabled}
+        onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown}
+        // Mở ô có sẵn chữ (trả lời, sửa) thì đặt con trỏ ở cuối.
+        onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)} {...props} />
+      <button type="button" className="lib-pill-send" onClick={onSubmit} disabled={!canSend} aria-label={sendLabel}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
-/** Phản hồi trống hoặc chỉ có phần @tên điền sẵn thì chưa gửi được. */
-const emptyReply = (reply) => !reply.text.trim() || reply.text.trim() === `@${reply.to}`;
+/** Tên được gắn ở đầu phản hồi ("@Tên …") hiện đậm như Facebook. */
+function CommentText({ content, names }) {
+  const hit = content.startsWith('@') && names.find((n) => content.startsWith(`@${n}`));
+  if (!hit) return content;
+  return <><strong>{hit}</strong>{content.slice(hit.length + 1)}</>;
+}
 
 export default function DocComments({ documentId }) {
   const { user, profile } = useAuth();
@@ -45,12 +58,13 @@ export default function DocComments({ documentId }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [reply, setReply] = useState(null); // { parentId, key, to, text }: ô trả lời đang mở
+  const [expanded, setExpanded] = useState({}); // bình luận gốc đang mở phản hồi
   const [editing, setEditing] = useState(null); // { id, text }
   const [target, setTarget] = useState(null); // bình luận đang chờ xác nhận xóa
   const [deleting, setDeleting] = useState(false);
   const [, setTick] = useState(0);
 
-  // Vẽ lại mỗi phút để "1 phút trước" tự cập nhật.
+  // Vẽ lại mỗi phút để "1 phút" tự cập nhật.
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 60000);
     return () => clearInterval(t);
@@ -97,11 +111,19 @@ export default function DocComments({ documentId }) {
     if (!(await post(content))) setText((cur) => cur || content);
   }
 
+  function openReply(c, rootId) {
+    const to = c.author?.full_name ?? 'Người dùng';
+    setExpanded((x) => ({ ...x, [rootId]: true }));
+    // Trả lời chính bình luận gốc thì không cần gắn tên; trả lời một phản hồi thì gắn tên người đó.
+    setReply({ parentId: rootId, key: c.id, to, text: c.id === rootId ? '' : `@${to} ` });
+  }
+
   async function sendReply() {
-    if (emptyReply(reply) || sending) return;
+    const content = reply.text.trim();
+    if (!content || content === `@${reply.to}` || sending) return;
     const current = reply;
     setReply(null);
-    if (!(await post(current.text.trim(), current.parentId))) setReply((cur) => cur ?? current);
+    if (!(await post(content, current.parentId))) setReply((cur) => cur ?? current);
   }
 
   async function saveEdit() {
@@ -142,91 +164,64 @@ export default function DocComments({ documentId }) {
   }
 
   // Phản hồi mà bình luận gốc không nằm trong danh sách (quá 100 mới nhất) thì hiện như bình luận gốc.
-  const ids = new Set((items ?? []).map((c) => c.id));
-  const roots = (items ?? []).filter((c) => !c.parent_id || !ids.has(c.parent_id));
-  const repliesOf = (id) => (items ?? []).filter((c) => c.parent_id === id);
-  // Người đã có mặt trong thảo luận: tên sau @ thành liên kết tới trang cá nhân.
-  const knownUsers = (items ?? []).filter((c) => c.author?.full_name)
-    .map((c) => ({ id: c.author_id, full_name: c.author.full_name }));
+  const list = items ?? [];
+  const ids = new Set(list.map((c) => c.id));
+  const roots = list.filter((c) => !c.parent_id || !ids.has(c.parent_id));
+  const repliesOf = (id) => list.filter((c) => c.parent_id === id);
+  // Tên dài trước để "@Nguyễn Văn An" không bị khớp nhầm thành "@Nguyễn Văn".
+  const names = [...new Set(list.map((c) => c.author?.full_name).filter(Boolean))].sort((a, b) => b.length - a.length);
 
   function renderComment(c, rootId) {
     const mine = c.author_id === user?.id;
     const canDelete = mine || profile?.role === 'admin';
-    const isReply = Boolean(c.parent_id);
+    const isReply = c.id !== rootId;
     const name = c.author?.full_name ?? 'Người dùng';
     return (
-      <div className={`d-flex align-items-start gap-2 ${isReply ? 'soc-comment-row--reply' : ''} ${c.pending ? 'opacity-50' : ''}`}>
-        <Link to={`/u/${c.author_id}`} className="flex-shrink-0 text-decoration-none" aria-hidden="true" tabIndex={-1}>
+      <div className={`lib-cmt ${c.pending ? 'is-pending' : ''}`}>
+        <Link to={`/u/${c.author_id}`} className="lib-cmt-avatar" aria-hidden="true" tabIndex={-1}>
           <Avatar src={c.author?.avatar_url} name={name} size={isReply ? 28 : 36} decorative />
         </Link>
-        <div className="flex-grow-1 lib-min-w-0">
+        <div className="lib-cmt-main">
           {editing?.id === c.id ? (
             <>
-              <CommentInput value={editing.text} autoFocus aria-label="Sửa bình luận"
+              <PillInput value={editing.text} autoFocus aria-label="Sửa bình luận" sendLabel="Lưu"
                 onChange={(v) => setEditing({ id: c.id, text: v })}
                 onSubmit={saveEdit} onCancel={() => setEditing(null)} />
-              <div className="d-flex justify-content-end gap-2 mt-2">
-                <Button variant="outline-secondary" size="sm" onClick={() => setEditing(null)}>Hủy</Button>
-                <Button size="sm" onClick={saveEdit} disabled={!editing.text.trim()}>Lưu</Button>
+              <div className="lib-cmt-meta">
+                <span>Nhấn Esc để <button type="button" className="lib-cmt-link" onClick={() => setEditing(null)}>hủy</button></span>
               </div>
             </>
           ) : (
             <>
-              <div className={`soc-comment-bubble ${isReply ? 'soc-comment-bubble--reply' : ''}`}>
-                <div className="d-flex justify-content-between align-items-start gap-2">
-                  <div className="lib-min-w-0">
-                    <Link to={`/u/${c.author_id}`} className="fw-semibold text-reset text-decoration-none text-break me-2">
-                      {name}
-                    </Link>
-                    {c.pending ? <span className="small text-body-secondary">Đang gửi…</span> : (
-                      <time dateTime={c.created_at} title={formatFullDateTime(c.created_at)} className="small text-body-secondary">
-                        {formatRelativeTime(c.created_at)}
-                      </time>
-                    )}
-                  </div>
-                  {!c.pending && canDelete && (
-                    <Dropdown align="end" className="flex-shrink-0">
-                      <Dropdown.Toggle variant="outline-secondary" size="sm" className="soc-more-btn soc-more-btn--sm"
-                        aria-label={`Tùy chọn bình luận của ${name}`}>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-                        </svg>
-                      </Dropdown.Toggle>
-                      <Dropdown.Menu className="soc-more-menu">
-                        {mine && (
-                          <Dropdown.Item as="button" className="soc-menu-item"
-                            onClick={() => setEditing({ id: c.id, text: c.content })}>
-                            Sửa
-                          </Dropdown.Item>
-                        )}
-                        <Dropdown.Item as="button" className="soc-menu-item soc-menu-item-danger" onClick={() => setTarget(c)}>
-                          Xóa
-                        </Dropdown.Item>
-                      </Dropdown.Menu>
-                    </Dropdown>
-                  )}
+              <div className="lib-cmt-line">
+                <div className="lib-cmt-bubble">
+                  <Link to={`/u/${c.author_id}`} className="lib-cmt-name">{name}</Link>
+                  <div className="lib-cmt-text"><CommentText content={c.content} names={names} /></div>
                 </div>
-                <p className="soc-comment-content mt-1 mb-0">
-                  {parseCommentSegments(c.content, knownUsers).map((seg, i) => (
-                    seg.type === 'mention'
-                      ? <Link key={`${seg.userId}-${i}`} to={`/u/${seg.userId}`} className="soc-mention-link">@{seg.name}</Link>
-                      : seg.text
-                  ))}
-                </p>
+                {!c.pending && canDelete && (
+                  <Dropdown align="end" className="lib-cmt-menu">
+                    <Dropdown.Toggle as="button" type="button" bsPrefix="lib-cmt-more" aria-label={`Tùy chọn bình luận của ${name}`}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+                      </svg>
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu className="lib-cmt-dropdown">
+                      {mine && <Dropdown.Item as="button" onClick={() => setEditing({ id: c.id, text: c.content })}>Chỉnh sửa</Dropdown.Item>}
+                      <Dropdown.Item as="button" className="text-danger" onClick={() => setTarget(c)}>Xóa</Dropdown.Item>
+                    </Dropdown.Menu>
+                  </Dropdown>
+                )}
               </div>
-              {!c.pending && (
-                <div className="soc-comment-footer mt-1">
-                  <button type="button" className="soc-cmt-action-btn d-inline-flex align-items-center gap-1"
-                    onClick={() => setReply({ parentId: rootId, key: c.id, to: name, text: `@${name} ` })}
-                    aria-label={`Trả lời bình luận của ${name}`}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
-                      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-                    </svg>
-                    <span>Trả lời</span>
-                  </button>
-                </div>
-              )}
+              <div className="lib-cmt-meta">
+                {c.pending ? <span>Đang gửi…</span> : (
+                  <>
+                    <time dateTime={c.created_at} title={formatFullDateTime(c.created_at)}>
+                      {formatRelativeTime(c.created_at).replace(' trước', '')}
+                    </time>
+                    <button type="button" className="lib-cmt-action" onClick={() => openReply(c, rootId)}>Trả lời</button>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>
@@ -239,17 +234,14 @@ export default function DocComments({ documentId }) {
       <Card.Body className="p-3 p-sm-4">
         <h2 id="doc-comments-title" className="h6 fw-bold mb-3">Thảo luận{items ? ` (${total})` : ''}</h2>
 
-        <Form onSubmit={(e) => { e.preventDefault(); send(); }} className="d-flex align-items-start gap-2 mb-3">
-          <Avatar src={profile?.avatar_url} name={profile?.full_name} size={36} decorative />
-          <div className="flex-grow-1 lib-min-w-0">
-            <CommentInput value={text} onChange={setText} onSubmit={send} disabled={!items}
-              placeholder="Viết bình luận hoặc câu hỏi thảo luận…" aria-label="Nội dung bình luận" />
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
-              <span className="small text-body-secondary">{text.length}/1000</span>
-              <Button type="submit" size="sm" disabled={!text.trim() || sending || !items}>Gửi bình luận</Button>
-            </div>
+        <div className="lib-cmt lib-cmt-composer">
+          <span className="lib-cmt-avatar"><Avatar src={profile?.avatar_url} name={profile?.full_name} size={36} decorative /></span>
+          <div className="lib-cmt-main">
+            <PillInput value={text} onChange={setText} onSubmit={send} disabled={!items || sending} sendLabel="Gửi bình luận"
+              placeholder="Viết bình luận hoặc câu hỏi…" aria-label="Viết bình luận" />
+            {text.length > MAX - 100 && <div className="lib-cmt-meta">{text.length}/{MAX}</div>}
           </div>
-        </Form>
+        </div>
 
         {err && <Alert variant="danger" className="py-2" dismissible onClose={() => setErr('')}>{err}</Alert>}
         {loadErr && (
@@ -261,44 +253,52 @@ export default function DocComments({ documentId }) {
         {!items && !loadErr && <div className="lib-skeleton" style={{ height: 56 }} aria-label="Đang tải thảo luận" />}
         {items?.length === 0 && <p className="text-muted small mb-0">Chưa có bình luận. Hãy đặt câu hỏi đầu tiên.</p>}
 
-        {roots.length > 0 && (
-          <div className="soc-comment-tree">
-            {roots.map((root) => {
-              const replies = repliesOf(root.id);
-              const replying = reply?.parentId === root.id;
-              return (
-                <div key={root.id} className="soc-tree-node soc-tree-root">
-                  {renderComment(root, root.id)}
-                  {(replies.length > 0 || replying) && (
-                    <div className="soc-tree-children">
-                      {replies.map((c) => <div key={c.id} className="soc-tree-node">{renderComment(c, root.id)}</div>)}
-                      {replying && (
-                        <div className="soc-tree-node">
-                          <Form className="soc-inline-reply" onSubmit={(e) => { e.preventDefault(); sendReply(); }}>
-                            <div className="d-flex align-items-start gap-2">
-                              <Avatar src={profile?.avatar_url} name={profile?.full_name} size={28} decorative />
-                              <div className="flex-grow-1 lib-min-w-0">
-                                <div className="small text-body-secondary mb-1">Trả lời <strong>{reply.to}</strong></div>
-                                <CommentInput key={reply.key} value={reply.text} autoFocus
-                                  placeholder={`Trả lời ${reply.to}…`} aria-label={`Trả lời ${reply.to}`}
-                                  onChange={(v) => setReply((r) => ({ ...r, text: v }))}
-                                  onSubmit={sendReply} onCancel={() => setReply(null)} />
-                                <div className="d-flex justify-content-end gap-2 mt-2">
-                                  <Button variant="outline-secondary" size="sm" onClick={() => setReply(null)}>Hủy</Button>
-                                  <Button type="submit" size="sm" disabled={sending || emptyReply(reply)}>Gửi phản hồi</Button>
-                                </div>
-                              </div>
-                            </div>
-                          </Form>
+        {roots.map((root) => {
+          const replies = repliesOf(root.id);
+          const replying = reply?.parentId === root.id;
+          const open = expanded[root.id] || replying;
+          const showTree = replies.length > 0 || replying;
+          return (
+            <div key={root.id} className={`lib-thread ${showTree ? 'has-children' : ''}`}>
+              {renderComment(root, root.id)}
+              {showTree && (
+                <div className="lib-thread-children">
+                  {!open && (
+                    <div className="lib-thread-child">
+                      <button type="button" className="lib-thread-toggle" onClick={() => setExpanded((x) => ({ ...x, [root.id]: true }))}>
+                        {replies.length > 1 ? `Xem tất cả ${replies.length} phản hồi` : 'Xem 1 phản hồi'}
+                      </button>
+                    </div>
+                  )}
+                  {open && replies.map((c) => <div key={c.id} className="lib-thread-child">{renderComment(c, root.id)}</div>)}
+                  {replying && (
+                    <div className="lib-thread-child">
+                      <div className="lib-cmt">
+                        <span className="lib-cmt-avatar"><Avatar src={profile?.avatar_url} name={profile?.full_name} size={28} decorative /></span>
+                        <div className="lib-cmt-main">
+                          <PillInput key={reply.key} value={reply.text} autoFocus disabled={sending} sendLabel="Gửi phản hồi"
+                            placeholder={`Trả lời ${reply.to}…`} aria-label={`Trả lời ${reply.to}`}
+                            onChange={(v) => setReply((r) => ({ ...r, text: v }))}
+                            onSubmit={sendReply} onCancel={() => setReply(null)} />
+                          <div className="lib-cmt-meta">
+                            <span>Nhấn Esc để <button type="button" className="lib-cmt-link" onClick={() => setReply(null)}>hủy</button></span>
+                          </div>
                         </div>
-                      )}
+                      </div>
+                    </div>
+                  )}
+                  {open && !replying && replies.length > 0 && (
+                    <div className="lib-thread-child">
+                      <button type="button" className="lib-thread-toggle" onClick={() => setExpanded((x) => ({ ...x, [root.id]: false }))}>
+                        Ẩn phản hồi
+                      </button>
                     </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })}
       </Card.Body>
 
       <Modal show={Boolean(target)} onHide={() => !deleting && setTarget(null)} centered>

@@ -60,7 +60,6 @@ body { background: var(--us-bg); color: var(--us-text); }
 }
 
 /* ---------- Navbar ---------- */
-/* Khi cuộn chỉ đổi nền và bóng, không đổi kích thước: đổi chiều cao menu sticky làm trang bị rung. */
 .app-navbar {
   padding-block: 0.875rem;
   transition: background-color 0.3s ease, box-shadow 0.3s ease, padding 0.3s ease;
@@ -68,11 +67,15 @@ body { background: var(--us-bg); color: var(--us-text); }
 @media (max-width: 575.98px) {
   .app-navbar { padding-block: 0.75rem; }
 }
+/* <header> giữ nguyên chiều cao khi menu thu nhỏ; phần trống bên dưới trong suốt và không chặn click vào nội dung. */
+.app-header { pointer-events: none; }
+.app-header > * { pointer-events: auto; }
 .app-header .app-navbar { background: var(--us-bg); border-bottom-color: transparent !important; }
 .app-header.is-landing .app-navbar { background: var(--us-primary-subtle); }
 
 .app-header.is-scrolled .app-navbar,
 .app-header.is-landing.is-scrolled .app-navbar {
+  padding-block: 0.5rem;
   background: rgba(255, 255, 255, 0.72);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   backdrop-filter: saturate(180%) blur(12px);
@@ -81,9 +84,14 @@ body { background: var(--us-bg); color: var(--us-text); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .app-header.is-scrolled .app-navbar { background: rgba(255, 255, 255, 0.96); }
 }
+.app-header.is-scrolled .app-brand-logo { width: 2rem; height: 2rem; }
+.app-header.is-scrolled .app-brand { font-size: 1.25rem; }
 .app-navbar .btn {
   transition: padding 0.3s ease, font-size 0.3s ease, transform 0.15s ease, box-shadow 0.2s ease,
     background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.app-header.is-scrolled .app-navbar .btn {
+  --bs-btn-padding-x: 0.875rem; --bs-btn-padding-y: 0.3125rem; --bs-btn-font-size: 0.9375rem;
 }
 .app-brand {
   display: inline-flex; align-items: center; gap: 0.5rem;

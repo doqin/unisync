@@ -68,6 +68,9 @@ export default function Layout() {
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const mainRef = useRef(null);
+  const navRef = useRef(null);
+  const scrolledRef = useRef(false);
+  const [headerHeight, setHeaderHeight] = useState(null);
   const firstRender = useRef(true);
 
   // Đổi trang: đưa focus vào nội dung chính để người dùng bàn phím không kẹt ở thanh điều hướng.
@@ -90,6 +93,19 @@ export default function Layout() {
     };
   }, []);
 
+  // Giữ chỗ cho thanh menu bằng chiều cao lúc chưa thu nhỏ. Menu thu nhỏ khi cuộn nhưng chiều cao trang
+  // không đổi, nên vị trí cuộn không bị đẩy qua lại (trước đây trang ngắn bị rung).
+  scrolledRef.current = scrolled;
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return undefined;
+    const measure = () => { if (!scrolledRef.current) setHeaderHeight(nav.offsetHeight); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, []);
+
   const scrollToTop = () => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
@@ -107,8 +123,9 @@ export default function Layout() {
 
       {/* sticky đặt ở <header> (không phải Navbar): phần tử sticky chỉ dính trong phạm vi cha của nó,
           mà <header> chỉ cao bằng Navbar nên Navbar sticky bên trong sẽ cuộn mất. */}
-      <header className={`sticky-top app-header${scrolled ? ' is-scrolled' : ''}${pathname === '/' ? ' is-landing' : ''}`}>
-        <Navbar className="app-navbar border-bottom">
+      <header className={`sticky-top app-header${scrolled ? ' is-scrolled' : ''}${pathname === '/' ? ' is-landing' : ''}`}
+        style={headerHeight ? { height: headerHeight } : undefined}>
+        <Navbar ref={navRef} className="app-navbar border-bottom">
           <Container>
             <Navbar.Brand as={Link} to={user ? '/home' : '/'} className="app-brand">
               <img src="/logo.svg" alt="" width="32" height="32" className="app-brand-logo" />

@@ -268,7 +268,6 @@ export default function DocumentDetail() {
     const next = !doc.is_favorite;
     setErr('');
     setDoc((d) => ({ ...d, is_favorite: next }));
-    setNotice(next ? 'Đã thêm vào yêu thích' : 'Đã bỏ yêu thích');
     try {
       await api(`/documents/${id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
     } catch (e) {

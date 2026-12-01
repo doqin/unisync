@@ -8,6 +8,7 @@ import posts from './posts.js';
 import feed from './feed.js';
 import follows from './follows.js';
 import users from './users.js';
+import study from './study.js';
 import { requireAuth } from '../middleware/auth.js';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { signAvatar } from '../lib/avatar.js';
@@ -40,7 +41,8 @@ r.use('/notifications', stub('Thông báo',        'FR-SOC-07',      'Đức Huy
 r.use('/groups',        groups);
 r.use('/teamups',       stub('Team-up',          'FR-TEAM-01..09', 'Hướng'));
 r.use('/documents',     documents);
-r.use('/study',         stub('Góc học tập',      'FR-STU-04..09',  'Minh Trọng'));
+r.use('/study',         study);
+r.use('/study',         stub('Góc học tập',      'FR-STU-08..09',  'Minh Trọng'));
 r.use('/admin',         stub('Quản trị',         'FR-ADM-01..04',  'Khang'));
 
 export default r;

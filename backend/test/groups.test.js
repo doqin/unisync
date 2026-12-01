@@ -119,6 +119,7 @@ function fakeSupabase() {
     ],
     comments: [],
     likes: [],
+    study_sessions: [],
     teamup_posts: [
       {
         id: '20000000-0000-4000-8000-000000000001',
@@ -237,6 +238,7 @@ function fakeSupabase() {
         }
         return q;
       },
+      gte: () => q, // study_sessions (huy hiệu) luôn rỗng ở đây
       in: (k, vals) => {
         if (vals.length > 100) queryError = { message: 'Bad Request' };
         filters.push((r) => vals.includes(r[k]));

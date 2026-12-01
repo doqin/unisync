@@ -1,12 +1,13 @@
 // Tiện ích dùng chung cho bài đăng, bình luận và phân trang cursor (FR-SOC-01..04).
 // Chuẩn hóa dạng bài đăng trả về (khớp PR #71 của hồ sơ):
 //   { id, author_id, group_id, content, image_urls (signed URL), image_paths (đường dẫn gốc),
-//     created_at, author: { id, full_name, avatar_url }, group: { id, name } | null,
+//     created_at, author: { id, full_name, avatar_url, badge }, group: { id, name } | null,
 //     like_count, comment_count, liked_by_me }
 import { badRequest, forbidden, notFound } from './errors.js';
 import { canAccessGroup, isAdmin } from './permissions.js';
 import { AVATAR_VIEW_TTL, IMAGES_BUCKET, parseAvatarPath } from './avatar.js';
 import { signPostImages } from './postImages.js';
+import { loadFeaturedBadges } from './badges.js';
 
 export const POST_SELECT = 'id, author_id, group_id, content, image_urls, created_at';
 export const COMMENT_SELECT = 'id, post_id, author_id, parent_id, content, created_at';
@@ -97,8 +98,8 @@ export async function loadSignedAuthors(sb, authorIds) {
   if (!uniqueIds.length) return new Map();
   const { data: profiles, error } = await sb.from('profiles').select(AUTHOR_SELECT).in('id', uniqueIds);
   if (error) throw error;
-  const signed = await signAvatars(sb, profiles ?? []);
-  return new Map(signed.map((p) => [p.id, p]));
+  const [signed, badges] = await Promise.all([signAvatars(sb, profiles ?? []), loadFeaturedBadges(sb, uniqueIds)]);
+  return new Map(signed.map((p) => [p.id, { ...p, badge: badges.get(p.id) ?? null }]));
 }
 
 /** Tải bài đăng theo id; ném 404 nếu không tồn tại. */

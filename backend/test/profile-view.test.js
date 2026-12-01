@@ -37,6 +37,7 @@ function fakeSupabase(tables) {
       },
       eq: (k, v) => (preds.push((r) => r[k] === v), q),
       in: (k, v) => (preds.push((r) => v.includes(r[k])), q),
+      gte: (k, v) => (preds.push((r) => r[k] >= v), q),
       is: (k, v) => (preds.push((r) => (r[k] ?? null) === v), q),
       or: (expr) => {
         // Chỉ hỗ trợ dạng "col.is.null,col.in.(a,b)" mà route dùng.
@@ -49,7 +50,7 @@ function fakeSupabase(tables) {
         preds.push((r) => parts.some((p) => p(r)));
         return q;
       },
-      order: (k, { ascending }) => (orders.push([k, ascending]), q),
+      order: (k, { ascending = true } = {}) => (orders.push([k, ascending]), q),
       range: (a, b) => ((slice = [a, b]), q),
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       then: (ok, fail) => Promise.resolve(head
@@ -93,6 +94,7 @@ const baseTables = () => ({
   posts: [],
   likes: [],
   comments: [],
+  study_sessions: [],
 });
 
 const post = (n, over = {}) => ({

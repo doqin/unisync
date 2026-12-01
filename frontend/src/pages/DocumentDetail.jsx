@@ -215,6 +215,23 @@ export default function DocumentDetail() {
     }
   }
 
+  // Link xem trước chỉ sống 60 giây nên xin link mới đúng lúc bấm. Tab được mở ngay trong cú bấm
+  // (trước khi chờ server) để trình duyệt không coi là cửa sổ bật lên bị chặn.
+  async function openPreviewTab() {
+    setErr('');
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const { url } = await api(`/documents/${id}/preview`);
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      setPreviewOpen(false);
+      setErr(`Không mở được tệp: ${e.message}`);
+    }
+  }
+
   // Hiện đánh giá và báo đã ghi nhận ngay khi gửi (lưu lên server mất 1–2 giây), lỗi thì trả lại như cũ.
   // rateSeq: gửi liên tiếp nhiều lần thì chỉ lấy kết quả của lần cuối.
   const rateSeq = useRef(0);
@@ -668,18 +685,18 @@ export default function DocumentDetail() {
       </Row>
 
       <Modal show={previewOpen} onHide={() => setPreviewOpen(false)} size="xl" fullscreen="md-down" centered scrollable>
-        <Modal.Header closeButton>
+        <Modal.Header closeButton className="lib-preview-header">
           <Modal.Title as="h2" className="h6 text-truncate mb-0">{doc?.title}</Modal.Title>
           {preview && (
-            <a href={preview} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary ms-auto me-2">
+            <Button variant="outline-secondary" size="sm" className="lib-preview-open ms-auto me-2 flex-shrink-0" onClick={openPreviewTab}>
               Mở ở tab mới
-            </a>
+            </Button>
           )}
         </Modal.Header>
         <Modal.Body className="p-0 text-center bg-light">
           {preview && (isImage
             ? <img src={preview} alt={`Xem trước ${doc?.title}`} className="img-fluid" />
-            : <iframe title={`Xem trước ${doc?.title}`} src={preview} className="w-100 d-block" style={{ height: '75vh', border: 0 }} />)}
+            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=0&view=FitH`} className="w-100 d-block" style={{ height: '75vh', border: 0 }} />)}
         </Modal.Body>
       </Modal>
 

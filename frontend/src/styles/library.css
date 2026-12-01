@@ -857,3 +857,9 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-all-ratings-body .lib-review-list .lib-review-item:first-child { margin: 0; padding: 12px 14px; border: 1px solid #e6e8ef; border-radius: 12px; background: #fff; }
 .lib-all-ratings-body .lib-all-ratings-scroll > p { text-align: center; padding-top: 24px; }
 @media (max-width: 420px) { .lib-all-ratings-body .lib-rating-filter { grid-template-columns: repeat(3, 1fr); } }
+
+/* Hộp xem trước: nút "Mở ở tab mới" nằm sát nút đóng. (Hộp portal vào body nên không nằm trong .library-page.) */
+.lib-preview-header { gap: 4px; }
+.lib-preview-header .btn-close { margin-left: 0; }
+.lib-preview-header .lib-preview-open { border-color: #e2e8f0; border-radius: 10px; background: #fff; color: #1e293b; font-weight: 600; }
+.lib-preview-header .lib-preview-open:hover { border-color: #cbd5e1; background: #f8fafc; }

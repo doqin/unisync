@@ -4,7 +4,7 @@
 // Menu ⋯: chỉnh sửa (người viết), xóa (người viết hoặc Admin).
 // Có bộ lọc/sắp xếp, tải từng đợt bình luận gốc (thứ tự do server trả về); phản hồi xếp cũ → mới.
 // Gửi và sửa hiện ngay, lưu ở sau; lỗi thì trả lại như cũ và giữ nội dung đã nhập.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Dropdown, Modal } from 'react-bootstrap';
 import { api } from '../lib/api.js';
@@ -84,7 +84,11 @@ export default function DocComments({ documentId }) {
     return () => clearInterval(t);
   }, []);
 
+  // Tăng mỗi lần tải lại danh sách (đổi bộ lọc, thử lại): kết quả của yêu cầu cũ không được trộn vào danh sách mới.
+  const generation = useRef(0);
+
   const load = useCallback(() => {
+    generation.current += 1;
     let alive = true;
     setItems(null); setLoadErr('');
     setReply(null); setEditing(null); setHasMore(false);
@@ -100,9 +104,11 @@ export default function DocComments({ documentId }) {
   useEffect(load, [load]);
 
   async function loadMore() {
+    const gen = generation.current;
     setLoadingMore(true); setErr('');
     try {
       const r = await api(`/documents/${documentId}/comments?limit=${MORE_PAGE}&sort=${sort}&offset=${fetched}`);
+      if (gen !== generation.current) return;
       setItems((list) => {
         const have = new Set(list.map((c) => c.id));
         return [...list, ...r.items.filter((c) => !have.has(c.id))];
@@ -111,7 +117,7 @@ export default function DocComments({ documentId }) {
       setHasMore(Boolean(r.has_more));
       setFetched((n) => n + r.items.filter((c) => !c.parent_id).length);
     } catch (e) {
-      setErr(`Chưa tải được thêm bình luận: ${e.message}`);
+      if (gen === generation.current) setErr(`Chưa tải được thêm bình luận: ${e.message}`);
     } finally {
       setLoadingMore(false);
     }
@@ -123,17 +129,18 @@ export default function DocComments({ documentId }) {
       id: `temp-${Date.now()}`, author_id: user.id, content, parent_id: parentId, created_at: new Date().toISOString(),
       author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url }, pending: true,
     };
+    const gen = generation.current;
     setErr(''); setSending(true);
     setItems((list) => (parentId || sort === 'oldest' ? [...list, temp] : [temp, ...list]));
     setTotal((n) => n + 1);
     try {
       const body = parentId ? { content, parent_id: parentId } : { content };
       const saved = await api(`/documents/${documentId}/comments`, { method: 'POST', body });
-      setItems((list) => list.map((c) => (c.id === temp.id ? saved : c)));
+      setItems((list) => list && list.map((c) => (c.id === temp.id ? saved : c)));
       return true;
     } catch (e) {
-      setItems((list) => list.filter((c) => c.id !== temp.id));
-      setTotal((n) => n - 1);
+      setItems((list) => list && list.filter((c) => c.id !== temp.id));
+      if (gen === generation.current) setTotal((n) => n - 1);
       setErr(`Chưa gửi được bình luận: ${e.message}`);
       return false;
     } finally {
@@ -169,7 +176,7 @@ export default function DocComments({ documentId }) {
     if (!content || !before) return;
     setEditing(null); setErr('');
     if (content === before.content) return;
-    const patch = (changes) => setItems((list) => list.map((c) => (c.id === before.id ? { ...c, ...changes } : c)));
+    const patch = (changes) => setItems((list) => list && list.map((c) => (c.id === before.id ? { ...c, ...changes } : c)));
     patch({ content, pending: true });
     try {
       await api(`/documents/${documentId}/comments/${before.id}`, { method: 'PATCH', body: { content } });

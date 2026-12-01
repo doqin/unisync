@@ -90,10 +90,25 @@ export default function DocumentDetail() {
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
   const [editingReview, setEditingReview] = useState(false);
   const [allRatings, setAllRatings] = useState(null); // { items, error } khi hộp "tất cả đánh giá" mở
-  const [ratingFilter, setRatingFilter] = useState(0); // 0: tất cả; 1–5: theo số sao // đã đánh giá và đang mở lại để sửa
+  const [ratingFilter, setRatingFilter] = useState(0); // 0: tất cả; 1–5: theo số sao
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
   const [reportErr, setReportErr] = useState('');
+
+  // Số thứ tự yêu cầu đánh giá / yêu thích / hữu ích: kết quả cũ không được ghi đè trạng thái mới.
+  const rateSeq = useRef(0);
+  const favSeq = useRef(0);
+  const voteSeq = useRef({});
+
+  // Chuyển sang tài liệu khác (ví dụ bấm "Tài liệu liên quan"): đóng mọi ô đang mở và bỏ kết quả còn chờ của tài liệu cũ.
+  useEffect(() => {
+    rateSeq.current += 1;
+    favSeq.current += 1;
+    voteSeq.current = {};
+    setEditing(false); setEditingReview(false); setAllRatings(null);
+    setPreviewOpen(false); setReportOpen(false); setConfirmDelete(false);
+    setBusy(''); setNotice('');
+  }, [id]);
 
   useEffect(() => {
     let alive = true;
@@ -183,6 +198,9 @@ export default function DocumentDetail() {
 
   // Nhận xét có nội dung (của mình đứng đầu nếu có), dùng cho khung "Nhận xét".
   const withText = (doc?.reviews ?? []).filter((r) => r.comment);
+  // Danh sách chỉ gửi tối đa 20 đánh giá nên tổng số nhận xét tính từ số lượt trừ các lượt chỉ chấm sao.
+  const commentCount = Math.max(withText.length,
+    (doc?.rating_count ?? 0) - (doc?.stars_only_count ?? 0) - (doc?.my_rating && !doc?.my_comment ? 1 : 0));
 
   const PREVIEWABLE = ['pdf', 'png', 'jpg', 'webp'];
   const isImage = doc && ['png', 'jpg', 'webp'].includes(doc.file_type);
@@ -219,7 +237,6 @@ export default function DocumentDetail() {
 
   // Hiện đánh giá và báo đã ghi nhận ngay khi gửi (lưu lên server mất 1–2 giây), lỗi thì trả lại như cũ.
   // rateSeq: gửi liên tiếp nhiều lần thì chỉ lấy kết quả của lần cuối.
-  const rateSeq = useRef(0);
   async function rate(e) {
     e.preventDefault();
     const { stars } = review;
@@ -277,7 +294,6 @@ export default function DocumentDetail() {
   }
 
   // Chấm "hữu ích" cho một đánh giá: đổi ngay ở cả danh sách ngoài trang và trong hộp "tất cả đánh giá", lỗi thì trả lại.
-  const voteSeq = useRef({});
   async function voteReview(raterId, helpful) {
     const seq = (voteSeq.current[raterId] ?? 0) + 1;
     voteSeq.current[raterId] = seq;
@@ -316,7 +332,6 @@ export default function DocumentDetail() {
   }
 
   // Đổi trạng thái yêu thích ngay khi bấm; favSeq bỏ qua lỗi của lần bấm cũ.
-  const favSeq = useRef(0);
   async function toggleFavorite() {
     const seq = ++favSeq.current;
     const next = !doc.is_favorite;
@@ -537,7 +552,7 @@ export default function DocumentDetail() {
             <Card as="section" className="lib-panel mt-3" aria-labelledby="doc-reviews-title">
               <Card.Body className="p-3 p-sm-4">
                 <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                  <h2 id="doc-reviews-title" className="h6 fw-bold mb-0">Nhận xét ({withText.length})</h2>
+                  <h2 id="doc-reviews-title" className="h6 fw-bold mb-0">Nhận xét ({commentCount})</h2>
                   <button type="button" className="lib-all-ratings-btn" onClick={openAllRatings}>Xem tất cả</button>
                 </div>
                 <ul className="list-unstyled mb-0 lib-review-list">

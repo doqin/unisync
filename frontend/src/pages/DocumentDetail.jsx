@@ -686,7 +686,7 @@ export default function DocumentDetail() {
         <Modal.Body className="p-0 text-center bg-light">
           {preview && (isImage
             ? <img src={preview} alt={`Xem trước ${doc?.title}`} className="img-fluid" />
-            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=0&view=FitH`} className="w-100 d-block" style={{ height: previewFull ? 'calc(100vh - 60px)' : '75vh', border: 0 }} />)}
+            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=1&view=FitH`} className="w-100 d-block" style={{ height: previewFull ? 'calc(100vh - 60px)' : '75vh', border: 0 }} />)}
         </Modal.Body>
       </Modal>
 

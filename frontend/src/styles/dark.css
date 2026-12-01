@@ -1,0 +1,150 @@
+/* Giao diện tối. Bật bằng <html data-bs-theme="dark"> (xem src/context/ThemeContext.jsx).
+   Chỉ ghi đè: biến màu ở :root, rồi các giá trị màu viết cứng trong theme/social/groups/library.css.
+   Mỗi bộ chọn đều có tiền tố [data-bs-theme="dark"] nên luôn thắng bộ chọn gốc dù CSS của trang được nạp sau. */
+
+:root[data-bs-theme="dark"] {
+  --us-primary: #818cf8;          /* dùng làm màu chữ/viền nên sáng hơn; nền nút xem phần "Nền đặc" bên dưới */
+  --us-primary-hover: #a5b4fc;
+  --us-primary-active: #c7d2fe;
+  --us-primary-subtle: #1f2147;
+  --us-bg: #0f1117;
+  --us-surface: #171a22;
+  --us-border: #2b303b;
+  --us-text: #e6e8ee;
+  --us-text-muted: #a3aab8;
+
+  --bs-primary-rgb: 129, 140, 248;
+  --bs-link-color-rgb: 165, 180, 252;
+  --bs-link-hover-color-rgb: 199, 210, 254;
+}
+
+[data-bs-theme="dark"] .card { --bs-card-bg: var(--us-surface); }
+[data-bs-theme="dark"] .library-page .card { --bs-card-bg: var(--us-surface); }
+
+/* ---------- Nền đặc: giữ chàm đậm để chữ trắng đạt tương phản ---------- */
+[data-bs-theme="dark"] .btn-primary {
+  --bs-btn-bg: #4f46e5; --bs-btn-border-color: #4f46e5;
+  --bs-btn-hover-bg: #4338ca; --bs-btn-hover-border-color: #4338ca;
+  --bs-btn-active-bg: #3730a3; --bs-btn-active-border-color: #3730a3;
+  --bs-btn-disabled-bg: #4f46e5; --bs-btn-disabled-border-color: #4f46e5;
+}
+[data-bs-theme="dark"] .btn-outline-primary {
+  --bs-btn-hover-bg: #4f46e5; --bs-btn-hover-border-color: #4f46e5; --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #4338ca; --bs-btn-active-border-color: #4338ca; --bs-btn-active-color: #fff;
+}
+[data-bs-theme="dark"] .bg-primary,
+[data-bs-theme="dark"] .skip-link { background-color: #4f46e5 !important; }
+[data-bs-theme="dark"] .landing-orbit-icon,
+[data-bs-theme="dark"] .landing-step-number { background: #4f46e5; }
+[data-bs-theme="dark"] .landing-cta { background: #3730a3; }
+[data-bs-theme="dark"] .back-to-top { background: linear-gradient(135deg, #4f46e5, #9333ea); }
+[data-bs-theme="dark"] .landing-cta .btn-light { color: #3730a3; --bs-btn-bg: #fff; --bs-btn-color: #3730a3; --bs-btn-hover-bg: #eef2ff; --bs-btn-hover-color: #3730a3; --bs-btn-border-color: #fff; }
+
+/* Nút/huy hiệu/nền "light" của Bootstrap không tự đổi theo chủ đề */
+[data-bs-theme="dark"] .btn-light {
+  --bs-btn-color: var(--us-text); --bs-btn-bg: #222632; --bs-btn-border-color: var(--us-border);
+  --bs-btn-hover-color: var(--us-text); --bs-btn-hover-bg: #2b303b; --bs-btn-hover-border-color: #3a4050;
+  --bs-btn-active-color: var(--us-text); --bs-btn-active-bg: #2b303b; --bs-btn-active-border-color: #3a4050;
+}
+[data-bs-theme="dark"] .bg-light { background-color: #222632 !important; }
+[data-bs-theme="dark"] .text-dark { color: var(--us-text) !important; }
+
+/* ---------- theme.css ---------- */
+[data-bs-theme="dark"] .app-header.is-scrolled .app-navbar,
+[data-bs-theme="dark"] .app-header.is-landing.is-scrolled .app-navbar { background: rgba(15, 17, 23, 0.72); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-bs-theme="dark"] .app-header.is-scrolled .app-navbar { background: rgba(15, 17, 23, 0.96); }
+}
+[data-bs-theme="dark"] .landing-page,
+[data-bs-theme="dark"] .landing-stack-card::after { background: var(--us-bg); }
+[data-bs-theme="dark"] .landing-orbit-ring { border-color: #3a4050; }
+[data-bs-theme="dark"] .search-group-icon,
+[data-bs-theme="dark"] .search-group-clear,
+[data-bs-theme="dark"] .lib-dz-icon,
+[data-bs-theme="dark"] .lib-search-icon,
+[data-bs-theme="dark"] .lib-view-btn { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .search-group-clear:hover,
+[data-bs-theme="dark"] .lib-view-btn:hover,
+[data-bs-theme="dark"] .lib-recent-x:hover { background: #2b303b; }
+[data-bs-theme="dark"] .form-control:hover:not(:focus):not(:disabled),
+[data-bs-theme="dark"] .form-select:hover:not(:focus):not(:disabled),
+[data-bs-theme="dark"] .library-page .form-control:hover:not(:focus):not(:disabled),
+[data-bs-theme="dark"] .library-page .form-select:hover:not(:focus):not(:disabled),
+[data-bs-theme="dark"] .ui-tab:hover,
+[data-bs-theme="dark"] .lib-tab:hover,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-toggle:hover { border-color: #4a5164; }
+[data-bs-theme="dark"] .ui-lift,
+[data-bs-theme="dark"] .lib-doc-card,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-menu { border-color: rgba(255, 255, 255, 0.1); }
+[data-bs-theme="dark"] .ui-skeleton,
+[data-bs-theme="dark"] .lib-skeleton { background: linear-gradient(90deg, #1f232d 25%, #2a2f3b 37%, #1f232d 63%); background-size: 400% 100%; }
+[data-bs-theme="dark"] .ui-toast { border-color: #166534; background: #0f2a1a; color: #86efac; }
+[data-bs-theme="dark"] .ui-toast-error,
+[data-bs-theme="dark"] .soc-toast--delete { border-color: #7f1d1d; background: #2a1215; color: #fca5a5; }
+[data-bs-theme="dark"] .soc-toast--delete .soc-toast-icon { color: #f87171; }
+
+/* ---------- social.css ---------- */
+[data-bs-theme="dark"] .soc-action-btn.is-liked { background: #3a1620; border-color: #7f2a3d; color: #fb7185; }
+[data-bs-theme="dark"] .soc-action-btn.is-liked:hover,
+[data-bs-theme="dark"] .soc-action-btn.is-liked:focus-visible { background: #4a1b28; border-color: #9f364d; color: #fda4af; }
+[data-bs-theme="dark"] .soc-menu-item-danger { color: #f87171; }
+[data-bs-theme="dark"] .soc-menu-item-danger:hover,
+[data-bs-theme="dark"] .soc-menu-item-danger:focus-visible { background-color: rgba(248, 113, 113, 0.14); color: #fca5a5; }
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-like,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-like { color: #60a5fa; }
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-love,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-love { color: #fb7185; }
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-haha,
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-wow,
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-sad,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-haha,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-wow,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-sad { color: #fbbf24; }
+[data-bs-theme="dark"] .soc-cmt-action-btn.is-angry,
+[data-bs-theme="dark"] .soc-post-react-btn.is-reacted.is-angry { color: #f87171; }
+[data-bs-theme="dark"] .soc-bento-popover { background: rgba(23, 26, 34, 0.96); }
+[data-bs-theme="dark"] .soc-cmt-mutual-tag { background: #12301f; color: #86efac; }
+[data-bs-theme="dark"] .soc-toast-close:hover,
+[data-bs-theme="dark"] .soc-toast-close:focus-visible { background: rgba(255, 255, 255, 0.1); }
+[data-bs-theme="dark"] .soc-composer-card .btn-primary:disabled { background: rgba(79, 70, 229, 0.45); color: rgba(255, 255, 255, 0.7); }
+
+/* ---------- library.css ---------- */
+[data-bs-theme="dark"] .lib-dropzone { border-color: #4a5164; background: #12151c; }
+[data-bs-theme="dark"] .lib-dropzone:hover,
+[data-bs-theme="dark"] .lib-dropzone.dragging { border-color: var(--us-primary); background: #1a1d35; }
+[data-bs-theme="dark"] .lib-star-btn,
+[data-bs-theme="dark"] .lib-stars-track { color: #3a4050; }
+[data-bs-theme="dark"] .lib-star-btn.preview { color: #8a7424; }
+[data-bs-theme="dark"] .lib-search-group,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-toggle,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-toggle:hover,
+[data-bs-theme="dark"] .lib-file-chip,
+[data-bs-theme="dark"] .lib-tab,
+[data-bs-theme="dark"] .lib-recent-chip,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-search,
+[data-bs-theme="dark"] .library-page .lib-action-soft { background: var(--us-surface); }
+[data-bs-theme="dark"] .library-page .lib-filter-dd-toggle,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-item,
+[data-bs-theme="dark"] .library-page .lib-action-soft,
+[data-bs-theme="dark"] .library-page .lib-action-soft:hover:not(:disabled) { color: var(--us-text); }
+[data-bs-theme="dark"] .library-page .lib-filter-dd-item:hover,
+[data-bs-theme="dark"] .library-page .lib-filter-dd-item:focus,
+[data-bs-theme="dark"] .library-page .lib-action-soft:hover:not(:disabled) { background: #222632; color: var(--us-text); }
+[data-bs-theme="dark"] .library-page .lib-action-soft { border-color: var(--us-border); }
+[data-bs-theme="dark"] .library-page .lib-action-soft:hover:not(:disabled) { border-color: #3a4050; }
+[data-bs-theme="dark"] .lib-notice-pill { border-color: #166534; background: #0f2a1a; color: #86efac; }
+[data-bs-theme="dark"] .lib-file-chip .lib-btn-remove { background: #222632; color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-file-chip .lib-btn-remove:hover:not(:disabled) { background: #3a1620; color: #f87171; }
+[data-bs-theme="dark"] .lib-recent-x { color: #7b8394; }
+[data-bs-theme="dark"] .lib-recent-x:hover { color: var(--us-text); }
+[data-bs-theme="dark"] .lib-report-head-icon { background: #3a1620; color: #fb7185; }
+[data-bs-theme="dark"] .lib-report-modal .lib-report-label,
+[data-bs-theme="dark"] .lib-report-modal .form-check,
+[data-bs-theme="dark"] .lib-my-rating-label { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-report-modal textarea.form-control { border-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-report-modal .lib-report-foot { border-top-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-report-private,
+[data-bs-theme="dark"] .lib-card-stats-dots > * + *::before { color: #7b8394; }
+[data-bs-theme="dark"] .library-page .lib-panel { border-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-my-rating { border-color: var(--us-border); background: #12151c; }
+[data-bs-theme="dark"] .lib-subject-pill { background: rgba(129, 140, 248, 0.14); }

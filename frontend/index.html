@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <script>
+      // Đặt chủ đề trước khi vẽ để không bị nháy sáng; logic khớp src/context/ThemeContext.jsx.
+      (function () {
+        try {
+          var m = localStorage.getItem('unisync-theme');
+          var dark = m === 'dark' || (m !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
     <title>UniSync – Mạng xã hội sinh viên</title>
   </head>
   <body>

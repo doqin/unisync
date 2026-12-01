@@ -14,7 +14,7 @@ import Avatar from './Avatar.jsx';
 import FilterDropdown from './FilterDropdown.jsx';
 
 const MAX = 1000;
-const FIRST_PAGE = 5; // số bình luận gốc hiện lúc đầu
+const FIRST_PAGE = 3; // số bình luận gốc hiện lúc đầu
 const MORE_PAGE = 10; // mỗi lần "Xem thêm bình luận"
 const SORTS = [
   { value: 'newest', label: 'Mới nhất' },

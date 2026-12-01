@@ -545,7 +545,7 @@ export default function DocumentDetail() {
                   )}
                   {/* Hàng nút phụ: Yêu thích, Chia sẻ, (Sửa, Xóa của chủ tài liệu / Admin), Báo cáo. */}
                   <div className="lib-action-row mt-1">
-                    <Button variant="outline-secondary" className={`lib-action lib-action-sm ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
+                    <Button variant="outline-secondary" className={`lib-action lib-action-sm lib-favorite ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
                       onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}
                       title={doc.is_favorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}>
                       <ActionIcon name="heart" filled={doc.is_favorite} />

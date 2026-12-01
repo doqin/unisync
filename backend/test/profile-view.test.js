@@ -37,6 +37,7 @@ function fakeSupabase(tables) {
       },
       eq: (k, v) => (preds.push((r) => r[k] === v), q),
       in: (k, v) => (preds.push((r) => v.includes(r[k])), q),
+      gte: (k, v) => (preds.push((r) => r[k] >= v), q),
       is: (k, v) => (preds.push((r) => (r[k] ?? null) === v), q),
       or: (expr) => {
         // Chỉ hỗ trợ dạng "col.is.null,col.in.(a,b)" mà route dùng.
@@ -49,7 +50,7 @@ function fakeSupabase(tables) {
         preds.push((r) => parts.some((p) => p(r)));
         return q;
       },
-      order: (k, { ascending }) => (orders.push([k, ascending]), q),
+      order: (k, { ascending = true } = {}) => (orders.push([k, ascending]), q),
       range: (a, b) => ((slice = [a, b]), q),
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       then: (ok, fail) => Promise.resolve(head
@@ -93,6 +94,7 @@ const baseTables = () => ({
   posts: [],
   likes: [],
   comments: [],
+  study_sessions: [],
 });
 
 const post = (n, over = {}) => ({
@@ -153,6 +155,20 @@ test('hồ sơ: chưa có ai theo dõi → 0, chưa có ảnh → null; xem hồ
 test('hồ sơ: không tồn tại → 404, id sai dạng → 400', async () => {
   assert.equal((await get(`/${randomUUID()}`)).status, 404);
   assert.equal((await get('/khong-phai-uuid')).status, 400);
+});
+
+test('hồ sơ: huy hiệu học tập đang giữ; không có phiên gần đây thì badge null và badges rỗng', async () => {
+  tables.study_sessions.push({
+    id: randomUUID(), user_id: AUTHOR, started_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), duration_minutes: 60,
+  });
+  const { body } = await get(`/${AUTHOR}`);
+  assert.deepEqual(body.badge, {
+    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
+  });
+  assert.deepEqual(body.badges.map((b) => b.key), ['focus_60']);
+  const lone = (await get(`/${LONER}`)).body;
+  assert.equal(lone.badge, null);
+  assert.deepEqual(lone.badges, []);
 });
 
 // ───── GET /:id/posts ─────

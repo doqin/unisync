@@ -7,6 +7,7 @@ import Avatar from './Avatar.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import ReactionPicker from './ReactionPicker.jsx';
+import UserBadge from './UserBadge.jsx';
 import { PostReactionsPopover } from './ReactionsPopover.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
@@ -268,6 +269,7 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
                 <Link to={`/u/${authorId}`} className="fw-semibold text-reset text-decoration-none text-break soc-author-link">
                   {authorName}
                 </Link>
+                <UserBadge userId={authorId} />
                 {post.group?.name && (
                   <Badge as={Link} to={`/groups/${post.group.id}`} bg="primary-subtle" text="primary-emphasis"
                     className="text-decoration-none">

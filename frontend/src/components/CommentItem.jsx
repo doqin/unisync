@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Dropdown } from 'react-bootstrap';
 import Avatar from './Avatar.jsx';
 import ReactionPicker from './ReactionPicker.jsx';
+import UserBadge from './UserBadge.jsx';
 import { CommentReactionsPopover } from './ReactionsPopover.jsx';
 import { parseCommentSegments } from '../lib/mentions.js';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
@@ -61,6 +62,7 @@ export default function CommentItem({
               <Link to={`/u/${authorId}`} className="fw-semibold text-reset text-decoration-none text-break me-2">
                 {authorName}
               </Link>
+              <UserBadge userId={authorId} className="me-2" />
               <time
                 dateTime={comment.created_at}
                 title={formatFullDateTime(comment.created_at)}

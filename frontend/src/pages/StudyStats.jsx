@@ -1,8 +1,9 @@
 // Thống kê học tập (FR-STU-05, FR-STU-06) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Col, Container, Row } from 'react-bootstrap';
+import { Alert, Button, Card, Col, Container, Row } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
+import StudyBadge from '../components/StudyBadge.jsx';
 import StudyChart from '../components/StudyChart.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
@@ -17,6 +18,10 @@ function streakHint({ current, today_done: todayDone }) {
   if (current > 0) return 'Hoàn thành một phiên hôm nay để giữ streak.';
   return 'Hoàn thành một phiên hôm nay để bắt đầu streak mới.';
 }
+
+const remaining = (b, p) => (b.track === 'focus'
+  ? `${formatMinutes(Math.max(0, b.threshold - p.focus_minutes_30d))} nữa trong 30 ngày`
+  : `${Math.max(0, b.threshold - p.current_streak)} ngày nữa`);
 
 function StatCard({ title, value, note, className = '' }) {
   return (
@@ -68,6 +73,9 @@ export default function StudyStats() {
               <Col xs={12} sm={6}><StatCard title="Dài nhất" value={`${stats.streak.longest} ngày`} /></Col>
             </Row>
             <p className="text-body-secondary mb-4">{streakHint(stats.streak)}</p>
+            {!stats.streak.today_done && stats.badges.some((b) => b.track === 'streak' && b.earned) && (
+              <Alert variant="warning">Học một phiên hôm nay để không mất huy hiệu streak. Bỏ lỡ cả ngày hôm nay, huy hiệu sẽ biến mất.</Alert>
+            )}
 
             <h2 className="h5 mb-3">Thời gian tập trung</h2>
             <Row className="g-3 mb-2">
@@ -82,6 +90,19 @@ export default function StudyStats() {
             </p>
 
             <StudyChart daily={stats.daily} />
+
+            <h2 className="h5 mt-4 mb-3">Huy hiệu</h2>
+            <Row as="ul" className="g-3 list-unstyled mb-4">
+              {stats.badges.map((b) => (
+                <Col as="li" xs={12} sm={6} md={3} key={b.key}>
+                  <Card body className="h-100">
+                    <StudyBadge badge={b} showLabel locked={!b.earned} size={28} />
+                    <div className="small text-body-secondary mt-2">{b.description}</div>
+                    <div className="small mt-1">{b.earned ? 'Đang giữ' : `Còn ${remaining(b, stats.badge_progress)}`}</div>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
           </>
         )}
       </AsyncState>

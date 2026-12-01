@@ -616,3 +616,16 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail .lib-action-sm.btn-outline-secondary:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
 .library-page.lib-detail .lib-action-sm.btn-outline-danger { border-color: #fecdd3; background: #fff1f2; }
 .library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #fff; border-color: #dc3545; background: #dc3545; }
+
+/* Trang chi tiết: các khối và nút cao, thoáng hơn (giữ nguyên cỡ chữ). */
+@media (min-width: 576px) {
+  .lib-detail .card-body.p-sm-4 { padding: 1.75rem !important; }
+  .lib-detail section.lib-panel.p-3 { padding: 1.25rem !important; }
+  .lib-detail hr.my-4 { margin-block: 1.5rem !important; }
+  .lib-detail .lib-my-rating { padding: 18px 16px; }
+  .library-page.lib-detail .lib-action-main { padding-block: 13px; }
+  .library-page.lib-detail .lib-action-soft { padding-block: 11px; }
+  .library-page.lib-detail .lib-action-sm { padding-block: 10px; }
+  .lib-detail .form-control, .library-page.lib-detail form .lib-action { min-height: 44px; }
+  .lib-detail .lib-related { padding-block: 14px; }
+}

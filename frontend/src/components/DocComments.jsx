@@ -196,11 +196,11 @@ export default function DocComments({ documentId }) {
                         {mine && (
                           <Dropdown.Item as="button" className="soc-menu-item"
                             onClick={() => setEditing({ id: c.id, text: c.content })}>
-                            Sửa bình luận
+                            Sửa
                           </Dropdown.Item>
                         )}
                         <Dropdown.Item as="button" className="soc-menu-item soc-menu-item-danger" onClick={() => setTarget(c)}>
-                          Xóa bình luận
+                          Xóa
                         </Dropdown.Item>
                       </Dropdown.Menu>
                     </Dropdown>

@@ -761,3 +761,9 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 /* Báo cáo dùng tông cam (cảnh báo) để khác hẳn tông hồng của Yêu thích. */
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger { color: #d97706; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b45309; border-color: #fcd34d; background: #fffbeb; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.16); }
+
+/* Màu cuối cùng: Yêu thích hồng (pink), Báo cáo đỏ. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn { color: #db2777; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite:hover:not(:disabled) { color: #be185d; border-color: #f9a8d4; background: #fdf2f8; box-shadow: 0 4px 12px rgba(219, 39, 119, 0.14); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger { color: #dc2626; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.14); }

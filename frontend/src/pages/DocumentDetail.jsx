@@ -86,6 +86,7 @@ export default function DocumentDetail() {
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
   const [related, setRelated] = useState(null); // tài liệu khác cùng môn
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
+  const [editingReview, setEditingReview] = useState(false); // đã đánh giá và đang mở lại để sửa
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
   const [reportErr, setReportErr] = useState('');
@@ -222,15 +223,16 @@ export default function DocumentDetail() {
     };
     const body = { stars };
     const comment = review.comment.trim();
-    // Ô để trống thì giữ nhận xét cũ.
-    if (comment) body.comment = comment;
+    // Đang sửa: ô trống là xóa nhận xét. Đánh giá lần đầu: chỉ gửi khi có nhận xét.
+    if (editingReview) body.comment = comment || null;
+    else if (comment) body.comment = comment;
     setErr('');
     // Tính ngay điểm trung bình, số lượt và nhận xét của mình (đưa lên đầu) để không phải chờ server.
     setDoc((d) => {
       const count = d.rating_count ?? 0;
       const sum = (d.rating_avg ?? 0) * count - (d.my_rating ?? 0) + stars;
       const nextCount = d.my_rating ? count : count + 1;
-      const myComment = comment || d.my_comment;
+      const myComment = editingReview ? comment || null : comment || d.my_comment;
       const others = (d.reviews ?? []).filter((r) => r.user_id !== user.id);
       const mine = myComment
         ? [{ user_id: user.id, stars, comment: myComment, author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url } }]
@@ -242,6 +244,7 @@ export default function DocumentDetail() {
       };
     });
     setReview({ stars, comment: '' }); // gửi xong thì ô nhập trống
+    setEditingReview(false); // đã đánh giá: ẩn ô đánh giá, chỉ còn nút sửa
     setNotice('Đã ghi nhận đánh giá của bạn');
     try {
       await api(`/documents/${id}/rating`, { method: 'PUT', body });
@@ -250,7 +253,9 @@ export default function DocumentDetail() {
     } catch (e2) {
       if (seq !== rateSeq.current) return;
       setDoc((d) => ({ ...d, ...before }));
-      setReview((r) => ({ ...r, comment: r.comment || comment })); // trả lại nội dung để gửi lại
+      // Mở lại ô đánh giá với nội dung vừa gõ để gửi lại.
+      setReview((r) => ({ stars: r.stars || stars, comment: r.comment || comment }));
+      setEditingReview(Boolean(before.my_rating));
       setNotice('');
       setErr(`Chưa lưu được đánh giá: ${e2.message}`);
     }
@@ -428,16 +433,37 @@ export default function DocumentDetail() {
                 </>
               ) : <span className="text-muted">Chưa có đánh giá</span>}
             </div>
+            {doc.my_rating && !editingReview ? (
+              // Đã đánh giá: thay ô nhập bằng một dòng tóm tắt và nút sửa.
+              <div className="lib-my-rating d-flex align-items-center flex-wrap gap-2">
+                <span className="lib-my-rating-label mb-0">Bạn đã đánh giá</span>
+                <StarRating value={doc.my_rating} />
+                <Button variant="outline-secondary" size="sm" className="lib-action lib-action-soft ms-auto px-3"
+                  onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
+                  <ActionIcon name="edit" size={15} />
+                  Sửa đánh giá
+                </Button>
+              </div>
+            ) : (
             <Form className="lib-my-rating" onSubmit={rate}>
-              <div className="lib-my-rating-label">Đánh giá của bạn</div>
+              <div className="lib-my-rating-label">{editingReview ? 'Sửa đánh giá của bạn' : 'Đánh giá của bạn'}</div>
               <div className="d-flex align-items-center flex-wrap gap-2">
                 <StarRating value={review.stars} onChange={(stars) => setReview((r) => ({ ...r, stars }))} label="Đánh giá của bạn" />
                 <Form.Control className="lib-review-input" value={review.comment} maxLength={500}
                   onChange={(e) => setReview((r) => ({ ...r, comment: e.target.value }))}
                   placeholder="Viết nhận xét của bạn tại đây…" aria-label="Nhận xét của bạn" />
-                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>Gửi đánh giá</Button>
+                {editingReview && (
+                  <Button variant="outline-secondary" className="lib-action lib-action-soft px-3"
+                    onClick={() => setEditingReview(false)}>
+                    Hủy
+                  </Button>
+                )}
+                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>
+                  {editingReview ? 'Lưu' : 'Gửi đánh giá'}
+                </Button>
               </div>
             </Form>
+            )}
             {doc.reviews?.length > 0 && (
               <ul className="list-unstyled mb-0 mt-3" aria-label="Nhận xét về tài liệu">
                 {doc.reviews.map((r) => (

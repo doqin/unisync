@@ -858,8 +858,13 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-all-ratings-body .lib-all-ratings-scroll > p { text-align: center; padding-top: 24px; }
 @media (max-width: 420px) { .lib-all-ratings-body .lib-rating-filter { grid-template-columns: repeat(3, 1fr); } }
 
-/* Hộp xem trước: nút "Mở ở tab mới" nằm sát nút đóng. (Hộp portal vào body nên không nằm trong .library-page.) */
-.lib-preview-header { gap: 4px; }
+/* Hộp xem trước: nút toàn màn hình nằm sát nút đóng. (Hộp portal vào body nên không nằm trong .library-page.) */
+.lib-preview-header { gap: 8px; }
 .lib-preview-header .btn-close { margin-left: 0; }
-.lib-preview-header .lib-preview-open { border-color: #e2e8f0; border-radius: 10px; background: #fff; color: #1e293b; font-weight: 600; }
-.lib-preview-header .lib-preview-open:hover { border-color: #cbd5e1; background: #f8fafc; }
+.lib-preview-full {
+  place-items: center; width: 36px; height: 36px; flex-shrink: 0;
+  border: 0; border-radius: 10px; background: transparent; color: #475569;
+}
+.lib-preview-full:hover { background: #f1f5f9; color: #0f172a; }
+.lib-preview-full:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+@media (max-width: 767.98px) { .lib-preview-header .btn-close { margin-left: auto; } }

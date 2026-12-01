@@ -84,6 +84,7 @@ export default function DocumentDetail() {
   const [preview, setPreview] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewFull, setPreviewFull] = useState(false); // hộp xem trước đang phóng toàn màn hình
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
   const [related, setRelated] = useState(null); // tài liệu khác cùng môn
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
@@ -207,28 +208,12 @@ export default function DocumentDetail() {
     try {
       const { url } = await api(`/documents/${id}/preview`);
       setPreview(url);
+      setPreviewFull(false);
       setPreviewOpen(true);
     } catch (e) {
       setErr(e.message);
     } finally {
       setBusy('');
-    }
-  }
-
-  // Link xem trước chỉ sống 60 giây nên xin link mới đúng lúc bấm. Tab được mở ngay trong cú bấm
-  // (trước khi chờ server) để trình duyệt không coi là cửa sổ bật lên bị chặn.
-  async function openPreviewTab() {
-    setErr('');
-    const tab = window.open('', '_blank');
-    if (tab) tab.opener = null;
-    try {
-      const { url } = await api(`/documents/${id}/preview`);
-      if (tab) tab.location.replace(url);
-      else window.location.assign(url);
-    } catch (e) {
-      tab?.close();
-      setPreviewOpen(false);
-      setErr(`Không mở được tệp: ${e.message}`);
     }
   }
 
@@ -684,19 +669,24 @@ export default function DocumentDetail() {
         )}
       </Row>
 
-      <Modal show={previewOpen} onHide={() => setPreviewOpen(false)} size="xl" fullscreen="md-down" centered scrollable>
+      <Modal show={previewOpen} onHide={() => setPreviewOpen(false)} size="xl" fullscreen={previewFull ? true : 'md-down'} centered scrollable>
         <Modal.Header closeButton className="lib-preview-header">
           <Modal.Title as="h2" className="h6 text-truncate mb-0">{doc?.title}</Modal.Title>
-          {preview && (
-            <Button variant="outline-secondary" size="sm" className="lib-preview-open ms-auto me-2 flex-shrink-0" onClick={openPreviewTab}>
-              Mở ở tab mới
-            </Button>
-          )}
+          {/* Điện thoại (dưới 768px) hộp đã toàn màn hình sẵn nên không cần nút. */}
+          <button type="button" className="lib-preview-full ms-auto d-none d-md-grid" onClick={() => setPreviewFull((v) => !v)}
+            aria-pressed={previewFull} aria-label={previewFull ? 'Thu nhỏ' : 'Toàn màn hình'}
+            title={previewFull ? 'Thu nhỏ' : 'Toàn màn hình'}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={previewFull
+                ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
+                : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+            </svg>
+          </button>
         </Modal.Header>
         <Modal.Body className="p-0 text-center bg-light">
           {preview && (isImage
             ? <img src={preview} alt={`Xem trước ${doc?.title}`} className="img-fluid" />
-            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=0&view=FitH`} className="w-100 d-block" style={{ height: '75vh', border: 0 }} />)}
+            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=0&view=FitH`} className="w-100 d-block" style={{ height: previewFull ? 'calc(100vh - 60px)' : '75vh', border: 0 }} />)}
         </Modal.Body>
       </Modal>
 

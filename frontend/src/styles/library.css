@@ -748,3 +748,12 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; box-shadow: none; }
 .library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled) { color: #be123c; }
 .library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; }
+
+/* Hiệu ứng rê cho hàng nút phụ: nhấc nhẹ, bóng mềm và nền nhạt theo màu của từng nút (bình thường vẫn trắng). */
+.library-page.lib-detail .lib-action-row .lib-action-sm { transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease; }
+.library-page.lib-detail .lib-action-row .lib-action-sm:hover:not(:disabled) { transform: translateY(-1px); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-secondary:not(.lib-favorite-on):hover:not(:disabled) { color: var(--bs-primary); border-color: rgba(var(--bs-primary-rgb), 0.35); background: rgba(var(--bs-primary-rgb), 0.06); box-shadow: 0 4px 12px rgba(var(--bs-primary-rgb), 0.12); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-secondary:has(svg path[fill="currentColor"]):hover:not(:disabled) { color: #be123c; border-color: #fda4af; background: #fff1f2; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.14); }
+@media (prefers-reduced-motion: reduce) { .library-page.lib-detail .lib-action-row .lib-action-sm:hover:not(:disabled) { transform: none; } }

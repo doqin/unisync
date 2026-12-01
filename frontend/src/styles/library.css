@@ -645,16 +645,80 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .lib-notice-close:hover { opacity: 1; background: rgba(225, 29, 72, 0.1); }
 .lib-notice-close:focus-visible { outline: 2px solid #e11d48; outline-offset: 1px; }
 
-/* Thảo luận: bo góc theo các khối khác của trang chi tiết (khung và ô nhập 12px, nút 10px). */
-.library-page.lib-detail .soc-comment-bubble,
-.library-page.lib-detail .soc-inline-reply,
+/* Bo góc khung thông báo và ô nhận xét theo các khối khác của trang chi tiết. */
 .library-page.lib-detail .alert,
-.library-page.lib-detail textarea.form-control,
 .library-page.lib-detail .lib-review-input { border-radius: 12px; }
-.library-page.lib-detail .soc-comment-tree .btn,
-.library-page.lib-detail form .btn,
-.library-page.lib-detail .soc-cmt-action-btn { border-radius: 10px; }
-.library-page.lib-detail .soc-more-menu { border-radius: 12px; overflow: hidden; }
-/* Nút ở phần thảo luận cao bằng các nút khác của trang chi tiết, không bị dẹp. */
-.library-page.lib-detail .soc-comment-tree .btn:not(.soc-more-btn),
-.library-page.lib-detail form .btn.btn-sm { min-height: 40px; padding-inline: 18px; font-weight: 600; }
+
+/* ---------- Thảo luận kiểu Facebook ---------- */
+.lib-cmt { display: flex; align-items: flex-start; gap: 8px; }
+.lib-cmt.is-pending { opacity: 0.55; }
+.lib-cmt-avatar { flex-shrink: 0; line-height: 0; }
+.lib-cmt-main { flex: 1 1 auto; min-width: 0; }
+.lib-cmt-composer { margin-bottom: 18px; }
+
+.lib-cmt-line { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.lib-cmt-bubble {
+  min-width: 0; max-width: 100%; padding: 8px 12px; border-radius: 18px;
+  background: #f0f2f5; overflow-wrap: anywhere;
+}
+.lib-cmt-name { display: block; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; color: #050505; text-decoration: none; }
+.lib-cmt-name:hover { text-decoration: underline; }
+.lib-cmt-text { font-size: 0.9375rem; line-height: 1.35; color: #050505; white-space: pre-wrap; }
+
+.lib-cmt-meta { display: flex; align-items: center; gap: 14px; padding: 3px 12px 0; font-size: 0.75rem; color: #65676b; }
+.lib-cmt-action, .lib-cmt-link, .lib-thread-toggle {
+  padding: 0; border: 0; background: none; font-weight: 600; color: #65676b;
+}
+.lib-cmt-action:hover, .lib-thread-toggle:hover { text-decoration: underline; }
+.lib-cmt-link { color: var(--bs-primary); font-weight: 500; }
+.lib-thread-toggle { font-size: 0.875rem; padding: 4px 0; }
+
+/* Nút ⋯ bên cạnh bong bóng: có chuột thì hiện khi rê vào bình luận; cảm ứng thì luôn hiện. */
+.lib-cmt-more {
+  display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0;
+  border: 0; border-radius: 50%; background: transparent; color: #65676b;
+}
+.lib-cmt-more:hover, .lib-cmt-more[aria-expanded="true"] { background: #f0f2f5; color: #050505; }
+.lib-cmt-more:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+@media (hover: hover) {
+  .lib-cmt-menu { opacity: 0; transition: opacity 0.15s ease; }
+  .lib-cmt:hover .lib-cmt-menu, .lib-cmt-menu:focus-within, .lib-cmt-menu.show { opacity: 1; }
+}
+.lib-cmt-dropdown { min-width: 140px; padding: 6px; border: 0; border-radius: 12px; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16); }
+.lib-cmt-dropdown .dropdown-item { padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+
+/* Ô nhập bo tròn, nút gửi nằm trong ô */
+.lib-pill {
+  display: flex; align-items: flex-end; gap: 4px; padding: 4px 4px 4px 14px;
+  border: 1px solid transparent; border-radius: 20px; background: #f0f2f5;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.lib-pill:focus-within { border-color: rgba(var(--bs-primary-rgb), 0.35); background: #fff; }
+.lib-pill.is-disabled { opacity: 0.7; }
+.lib-pill-input {
+  flex: 1 1 auto; min-width: 0; padding: 6px 0; border: 0; outline: 0; resize: none;
+  background: transparent; font-size: 0.9375rem; line-height: 1.4; color: #050505;
+}
+.lib-pill-send {
+  display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--bs-primary);
+}
+.lib-pill-send:hover:not(:disabled) { background: rgba(var(--bs-primary-rgb), 0.1); }
+.lib-pill-send:disabled { color: #bcc0c4; }
+.lib-pill-send:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Cây phản hồi: đường dọc từ ảnh bình luận gốc, mỗi phản hồi nối bằng một góc bo (chữ L). */
+.lib-thread { position: relative; margin-bottom: 14px; }
+.lib-thread.has-children > .lib-cmt { position: relative; }
+.lib-thread.has-children > .lib-cmt::after {
+  content: ''; position: absolute; left: 17px; top: 40px; bottom: 0; border-left: 2px solid #e4e6eb;
+}
+.lib-thread-children { margin-left: 17px; padding-left: 30px; }
+.lib-thread-child { position: relative; padding-top: 8px; }
+.lib-thread-child::before {
+  content: ''; position: absolute; left: -30px; top: 0; width: 24px; height: 22px;
+  border-left: 2px solid #e4e6eb; border-bottom: 2px solid #e4e6eb; border-bottom-left-radius: 12px;
+}
+.lib-thread-child:not(:last-child)::after {
+  content: ''; position: absolute; left: -30px; top: 0; bottom: 0; border-left: 2px solid #e4e6eb;
+}

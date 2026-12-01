@@ -633,3 +633,14 @@ html:has(.library-page) { scrollbar-gutter: stable; }
   .lib-detail .form-control, .library-page.lib-detail form .lib-action { min-height: 44px; }
   .lib-detail .lib-related { padding-block: 14px; }
 }
+
+/* Thông báo lỗi dạng viên nổi (cùng kiểu thông báo thành công, tông đỏ). */
+.lib-notice-pill.lib-notice-error { border-color: #fecdd3; background: #fff1f2; color: #9f1239; }
+.lib-notice-toast.lib-notice-error { box-shadow: 0 8px 24px rgba(225, 29, 72, 0.16); }
+.lib-notice-error .lib-notice-icon { background: #e11d48; }
+.lib-notice-close {
+  display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 2px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: 0.7;
+}
+.lib-notice-close:hover { opacity: 1; background: rgba(225, 29, 72, 0.1); }
+.lib-notice-close:focus-visible { outline: 2px solid #e11d48; outline-offset: 1px; }

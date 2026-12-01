@@ -74,6 +74,12 @@ export default function DocumentDetail() {
     const t = setTimeout(() => setNotice(''), 2800);
     return () => clearTimeout(t);
   }, [notice]);
+  // Lỗi khi đã có tài liệu cũng tự ẩn (lâu hơn để kịp đọc). Lỗi tải trang (chưa có tài liệu) thì giữ cho nút Thử lại.
+  useEffect(() => {
+    if (!err || !doc) return undefined;
+    const t = setTimeout(() => setErr(''), 6000);
+    return () => clearTimeout(t);
+  }, [err, doc]);
   const [preview, setPreview] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -319,16 +325,23 @@ export default function DocumentDetail() {
     content = (
       <Card className="lib-panel">
         <Card.Body className="p-3 p-sm-4">
-        {err && <Alert variant="danger">{err}</Alert>}
-        {notice && (
-          <div className="lib-toast-layer" aria-live="polite">
-          <div className="lib-notice-pill lib-notice-toast" role="status">
+        {/* Thông báo thành công và lỗi cùng dạng viên nổi phía trên; lỗi ưu tiên hiện, có nút đóng. */}
+        {(err || notice) && (
+          <div className="lib-toast-layer" aria-live={err ? 'assertive' : 'polite'}>
+          <div className={`lib-notice-pill lib-notice-toast ${err ? 'lib-notice-error' : ''}`} role={err ? 'alert' : 'status'}>
             <span className="lib-notice-icon" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
+                <path d={err ? 'M12 7v6M12 17h.01' : 'M5 12.5l4.5 4.5L19 7.5'} />
               </svg>
             </span>
-            <span>{notice}</span>
+            <span>{err || notice}</span>
+            {err && (
+              <button type="button" className="lib-notice-close" onClick={() => setErr('')} aria-label="Đóng thông báo lỗi">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
           </div>
           </div>
         )}

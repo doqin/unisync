@@ -948,3 +948,7 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 /* Chia sẻ: rê chuột thì chữ và icon chuyển tím (màu chính). */
 .library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--bs-primary) !important; }
 [data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--us-primary) !important; }
+
+/* Bộ lọc thảo luận: chữ trong danh sách bằng chữ ở ô chọn. */
+.library-page .lib-cmt-sort .lib-filter-dd-toggle,
+.library-page .lib-cmt-sort .lib-filter-dd-item { font-size: 0.8rem; }

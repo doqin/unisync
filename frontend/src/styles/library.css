@@ -8,9 +8,13 @@
 }
 .lib-doc-card-link:hover .lib-doc-card,
 .lib-doc-card-link:focus-visible .lib-doc-card {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.09);
-  border-color: rgba(13, 110, 253, 0.35);
+  /* Cùng kiểu với thẻ nhóm (groups.css): viền và bóng tím nhạt theo màu chính, nhấc nhẹ 2px. */
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -12px rgba(var(--bs-primary-rgb), 0.2);
+  border-color: rgba(var(--bs-primary-rgb), 0.28);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-doc-card-link:hover .lib-doc-card, .lib-doc-card-link:focus-visible .lib-doc-card { transform: none; }
 }
 .lib-doc-card-link:focus-visible { outline: none; }
 .lib-doc-title { line-height: 1.35; }
@@ -584,9 +588,9 @@ html:has(.library-page) { scrollbar-gutter: stable; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 12px; border: 1px solid #e6e8ef; border-radius: 12px;
   color: inherit; text-decoration: none;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
-.lib-related:hover { color: inherit; border-color: #c7d2fe; background: #f8fafc; }
+.lib-related:hover { color: inherit; border-color: rgba(var(--bs-primary-rgb), 0.28); background: #fff; box-shadow: 0 8px 20px -12px rgba(var(--bs-primary-rgb), 0.2); }
 .lib-related:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
 
 /* Trang chi tiết: tỉ lệ gọn (chữ, nút, khoảng cách nhỏ hơn mặc định). Điện thoại giữ cỡ chữ mặc định cho dễ đọc và dễ bấm. */

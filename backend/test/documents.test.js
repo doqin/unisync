@@ -751,3 +751,13 @@ test('rating: chi tiết có phân bố sao; đánh giá của mình (kể cả 
   assert.equal(body.reviews[0].comment, 'ổn');
   assert.equal(sb.tables.document_ratings.length, 2);
 });
+
+test('detail: đếm lượt người khác chỉ chấm sao, không tính của mình', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push(
+    { document_id: doc.id, user_id: OTHER, stars: 4 },
+    { document_id: doc.id, user_id: randomUUID(), stars: 3, comment: 'ok' },
+    { document_id: doc.id, user_id: USER, stars: 5 },
+  );
+  assert.equal((await detail(doc.id)).stars_only_count, 1);
+});

@@ -497,6 +497,11 @@ export default function DocumentDetail() {
                 })}
               </ul>
             )}
+            {doc.stars_only_count > 0 && (
+              <p className="small text-muted mt-2 mb-0">
+                {doc.reviews?.length ? 'Và ' : ''}{doc.stars_only_count} lượt chỉ chấm sao, không kèm nhận xét.
+              </p>
+            )}
           </>
         )}
         </Card.Body>

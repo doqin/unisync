@@ -370,6 +370,8 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         my_comment: ratings.find((x) => x.user_id === req.user.id)?.comment ?? null,
         reviews: await loadReviews(sb, ratings, req.user.id),
         rating_dist: ratingDistribution(ratings),
+        // Lượt của người khác chỉ chấm sao (không nằm trong danh sách nhận xét), để giao diện ghi chú cho khớp số lượt.
+        stars_only_count: ratings.filter((x) => x.user_id !== req.user.id && !x.comment).length,
         is_favorite: Boolean(favorite),
         my_report_pending: Boolean(myReport),
       });

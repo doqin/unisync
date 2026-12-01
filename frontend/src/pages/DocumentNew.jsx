@@ -240,7 +240,7 @@ export default function DocumentNew() {
   }
 
   return (
-    <Container className="py-4 library-page">
+    <Container className="py-4 library-page" style={{ maxWidth: 720 }}>
       <BackLink />
       <Card body>
         <h1 className="h4 mb-3">Tải lên tài liệu</h1>

@@ -430,7 +430,6 @@ export default function DocumentDetail() {
             {doc.description ? <p className="text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{doc.description}</p>
               : <p className="text-muted fst-italic mb-0">Không có mô tả.</p>}
             <hr className="my-4" />
-            <h2 className="h6 fw-bold mb-3">Đánh giá và nhận xét</h2>
             {doc.rating_count ? (
               <div className="lib-rating-summary mb-3">
                 <div className="lib-rating-score">
@@ -485,12 +484,19 @@ export default function DocumentDetail() {
                   if (mine && editingReview) return null; // đang sửa ở ô phía trên
                   const at = r.updated_at ?? r.created_at;
                   return (
-                    <li key={r.user_id} className={`lib-review ${mine ? 'lib-review-mine' : ''}`}>
-                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={40} decorative />
+                    <li key={r.user_id} className={`lib-comment ${mine ? 'lib-review-mine' : ''}`}>
+                      <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
                       <div className="lib-min-w-0 flex-grow-1">
-                        <div className="d-flex align-items-center gap-2">
-                          <span className="fw-semibold text-truncate">{r.author?.full_name ?? 'Người dùng'}</span>
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
                           {mine && <span className="lib-you-badge">Bạn</span>}
+                          <StarRating value={r.stars} />
+                          {at && (
+                            <span className="small text-muted">
+                              <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
+                              {r.updated_at && ' · đã chỉnh sửa'}
+                            </span>
+                          )}
                           {mine && (
                             <button type="button" className="lib-review-edit ms-auto"
                               onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
@@ -499,17 +505,8 @@ export default function DocumentDetail() {
                             </button>
                           )}
                         </div>
-                        <div className="lib-review-meta">
-                          <span className="lib-review-stars"><StarRating value={r.stars} /></span>
-                          {at && (
-                            <span>
-                              <time dateTime={at} title={formatFullDateTime(at)}>{formatRelativeTime(at)}</time>
-                              {r.updated_at && ' · đã chỉnh sửa'}
-                            </span>
-                          )}
-                        </div>
                         {r.comment
-                          ? <div className="lib-review-text text-break">{r.comment}</div>
+                          ? <div className="text-break">{r.comment}</div>
                           : mine && <div className="small text-muted fst-italic">Bạn chưa viết nhận xét.</div>}
                       </div>
                     </li>

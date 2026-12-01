@@ -685,3 +685,35 @@ test('comments: chỉ người viết hoặc Admin xóa được; sai tài liệ
   assert.equal((await del(doc.id)).status, 204);
   assert.equal(sb.tables.document_comments.length, 0);
 });
+
+test('comments: chỉ người viết sửa được; nội dung trống → 400; sai tài liệu → 404', async () => {
+  const doc = ownDoc();
+  const other = ownDoc();
+  const mine = { id: randomUUID(), document_id: doc.id, author_id: USER, content: 'cũ', created_at: '2026-11-01T00:00:00Z' };
+  const theirs = { ...mine, id: randomUUID(), author_id: OTHER };
+  sb.tables.document_comments.push(mine, theirs);
+  const patch = (docId, id, content) => send('PATCH', `/${docId}/comments/${id}`, { content });
+  const res = await patch(doc.id, mine.id, '  mới  ');
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).content, 'mới');
+  assert.equal((await patch(doc.id, mine.id, '   ')).status, 400);
+  assert.equal((await patch(other.id, mine.id, 'a')).status, 404);
+  role = 'admin';
+  assert.equal((await patch(doc.id, theirs.id, 'a')).status, 403);
+});
+
+test('comments: trả lời gắn vào bình luận gốc (một cấp); bình luận của tài liệu khác → 404', async () => {
+  const doc = ownDoc();
+  const other = ownDoc();
+  const say = async (docId, body) => {
+    const res = await send('POST', `/${docId}/comments`, body);
+    return { status: res.status, body: await res.json() };
+  };
+  const root = (await say(doc.id, { content: 'gốc' })).body;
+  const reply = await say(doc.id, { content: 'trả lời', parent_id: root.id });
+  assert.equal(reply.status, 201);
+  assert.equal(reply.body.parent_id, root.id);
+  assert.equal((await say(doc.id, { content: 'tiếp', parent_id: reply.body.id })).body.parent_id, root.id);
+  assert.equal((await say(other.id, { content: 'lạc', parent_id: root.id })).status, 404);
+  assert.equal((await say(doc.id, { content: 'a', parent_id: 'sai' })).status, 400);
+});

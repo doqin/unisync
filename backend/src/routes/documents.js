@@ -73,6 +73,10 @@ const commentSchema = z.object({
   content: z.string().trim().min(1, 'Nhập nội dung bình luận').max(1000, 'Bình luận tối đa 1000 ký tự'),
 });
 
+const newCommentSchema = commentSchema.extend({
+  parent_id: z.uuid('Bình luận không hợp lệ').optional(), // có giá trị: trả lời một bình luận
+});
+
 const commentParams = z.object({
   id: z.uuid('Tài liệu không hợp lệ'),
   commentId: z.uuid('Bình luận không hợp lệ'),
@@ -482,7 +486,8 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
       const { data, error, count } = await sb.from('document_comments')
-        .select('id, author_id, content, created_at', { count: 'exact' })
+        // select('*'): CSDL chưa có cột `parent_id` (chưa chạy migration 0013) vẫn đọc được bình luận.
+        .select('*', { count: 'exact' })
         .eq('document_id', doc.id).order('created_at', { ascending: false }).limit(MAX_COMMENTS);
       if (error) throw error;
       const authors = await loadSignedAuthors(sb, data.map((c) => c.author_id));
@@ -495,16 +500,42 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     }
   });
 
-  r.post('/:id/comments', validate({ params: idParam, body: commentSchema }), async (req, res, next) => {
+  r.post('/:id/comments', validate({ params: idParam, body: newCommentSchema }), async (req, res, next) => {
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
-      const { data, error } = await sb.from('document_comments')
-        .insert({ document_id: doc.id, author_id: req.user.id, content: req.body.content })
-        .select('id, author_id, content, created_at').single();
+      const row = { document_id: doc.id, author_id: req.user.id, content: req.body.content };
+      if (req.body.parent_id) {
+        const { data: parent, error: pErr } = await sb.from('document_comments').select('*')
+          .eq('id', req.body.parent_id).eq('document_id', doc.id).maybeSingle();
+        if (pErr) throw pErr;
+        if (!parent) throw notFound('Bình luận bạn trả lời không còn nữa');
+        // Chỉ một cấp: trả lời của một trả lời được gắn vào bình luận gốc.
+        row.parent_id = parent.parent_id ?? parent.id;
+      }
+      const { data, error } = await sb.from('document_comments').insert(row).select('*').single();
       if (error) throw error;
       const authors = await loadSignedAuthors(sb, [req.user.id]);
       res.status(201).json({ ...data, author: authors.get(req.user.id) ?? null });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Chỉ người viết sửa được bình luận của mình.
+  r.patch('/:id/comments/:commentId', validate({ params: commentParams, body: commentSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { id, commentId } = req.params;
+      const { data: comment, error } = await sb.from('document_comments').select('id, author_id')
+        .eq('id', commentId).eq('document_id', id).maybeSingle();
+      if (error) throw error;
+      if (!comment) throw notFound('Không tìm thấy bình luận');
+      if (comment.author_id !== req.user.id) throw forbidden('Chỉ người viết mới sửa được bình luận này');
+      const { data, error: upErr } = await sb.from('document_comments').update({ content: req.body.content })
+        .eq('id', comment.id).select('id, author_id, content, created_at').single();
+      if (upErr) throw upErr;
+      res.json(data);
     } catch (e) {
       next(e);
     }

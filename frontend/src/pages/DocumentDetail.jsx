@@ -99,7 +99,7 @@ export default function DocumentDetail() {
         setDoc(d);
         pushRecent(d);
         setForm({ title: d.title, description: d.description ?? '' });
-        setReview({ stars: d.my_rating ?? 0, comment: d.my_comment ?? '' });
+        setReview({ stars: d.my_rating ?? 0, comment: '' });
         const s = subjects.find((x) => x.id === d.group_id);
         setSubject(s ? (s.code ? `${s.code} – ${s.name}` : s.name) : '');
       })
@@ -219,10 +219,11 @@ export default function DocumentDetail() {
     const before = { my_rating: doc.my_rating, my_comment: doc.my_comment };
     const body = { stars };
     const comment = review.comment.trim();
-    // Chỉ gửi nhận xét khi có thay đổi (rỗng = xóa nhận xét cũ).
-    if (comment !== (doc.my_comment ?? '')) body.comment = comment || null;
+    // Ô để trống thì giữ nhận xét cũ.
+    if (comment) body.comment = comment;
     setErr('');
-    setDoc((d) => ({ ...d, my_rating: stars, my_comment: comment || null }));
+    setDoc((d) => ({ ...d, my_rating: stars, my_comment: comment || d.my_comment }));
+    setReview({ stars, comment: '' }); // gửi xong thì ô nhập trống
     setNotice('Đã ghi nhận đánh giá của bạn');
     try {
       await api(`/documents/${id}/rating`, { method: 'PUT', body });
@@ -231,6 +232,7 @@ export default function DocumentDetail() {
     } catch (e2) {
       if (seq !== rateSeq.current) return;
       setDoc((d) => ({ ...d, ...before }));
+      setReview((r) => ({ ...r, comment: r.comment || comment })); // trả lại nội dung để gửi lại
       setNotice('');
       setErr(`Chưa lưu được đánh giá: ${e2.message}`);
     }

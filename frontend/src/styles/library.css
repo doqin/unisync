@@ -785,3 +785,28 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 }
 .lib-review-edit:hover { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); }
 .lib-review-edit:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* ---------- Đánh giá và nhận xét (bản gọn) ---------- */
+.lib-rating-summary {
+  align-items: stretch; gap: 0; padding: 18px 20px;
+  border: 1px solid #e6e8ef; border-radius: 12px; background: #f8fafc;
+}
+.lib-rating-score {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding-right: 24px; margin-right: 24px; border-right: 1px solid #e6e8ef;
+}
+.lib-rating-big { font-size: 2.75rem; letter-spacing: -0.02em; }
+.lib-rating-bars { align-content: center; max-width: none; }
+.lib-rating-bars li { grid-template-columns: 30px 1fr 20px; }
+.lib-rating-bar { height: 7px; background: #e5e7eb; }
+@media (max-width: 575.98px) {
+  .lib-rating-score { padding-right: 16px; margin-right: 16px; min-width: 0; }
+  .lib-rating-big { font-size: 2.25rem; }
+}
+.lib-review { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #eef0f5; }
+.lib-review:first-child { border-top: 0; }
+.lib-review-mine { margin: 0 -12px; padding: 14px 12px; border-top-color: transparent; border-radius: 12px; background: rgba(var(--bs-primary-rgb), 0.04); }
+.lib-review-mine + .lib-review { border-top-color: transparent; }
+.lib-review-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 0.78rem; color: #64748b; }
+.lib-review-stars .lib-stars-readonly { font-size: 0.9rem; letter-spacing: 1px; }
+.lib-review-text { margin-top: 6px; line-height: 1.5; color: #1e293b; }

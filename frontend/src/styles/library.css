@@ -776,3 +776,8 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 }
 .lib-review-edit:hover { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); }
 .lib-review-edit:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Bớt bo góc so với Facebook: bong bóng và ô nhập 12px, cùng mức với các khung khác của thư viện. */
+.lib-cmt-bubble { border-radius: 12px; }
+.lib-pill { border-radius: 12px; }
+.lib-pill-send { border-radius: 8px; }

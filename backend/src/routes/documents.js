@@ -24,6 +24,7 @@ import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import {
   DOCUMENT_TYPES, DOCUMENTS_BUCKET, HEAD_BYTES, buildStoragePath, checkDeclaredFile, checkStoredFile, parseStoragePath,
 } from '../lib/files.js';
+import { loadSignedAuthors, signAvatars } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { uploadLimiter } from '../middleware/rateLimit.js';
 import { stub } from './_stub.js';
@@ -61,7 +62,24 @@ const editSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v || null)),
 }).refine((b) => Object.keys(b).length > 0, { message: 'Không có thông tin nào để sửa' });
 
-const ratingSchema = z.object({ stars: z.number().int().min(1, 'Số sao từ 1 đến 5').max(5, 'Số sao từ 1 đến 5') });
+const ratingSchema = z.object({
+  stars: z.number().int().min(1, 'Số sao từ 1 đến 5').max(5, 'Số sao từ 1 đến 5'),
+  // Không gửi = giữ nhận xét cũ; null hoặc chuỗi rỗng = xóa nhận xét.
+  comment: z.string().trim().max(500, 'Nhận xét tối đa 500 ký tự').nullish()
+    .transform((v) => (v === undefined ? undefined : v || null)),
+});
+
+const commentSchema = z.object({
+  content: z.string().trim().min(1, 'Nhập nội dung bình luận').max(1000, 'Bình luận tối đa 1000 ký tự'),
+});
+
+const commentParams = z.object({
+  id: z.uuid('Tài liệu không hợp lệ'),
+  commentId: z.uuid('Bình luận không hợp lệ'),
+});
+
+const MAX_COMMENTS = 100;
+const MAX_REVIEWS = 20;
 
 // Lý do báo cáo vi phạm (FR-DOC-10); khớp ràng buộc `reports.reason` ở migration 0008.
 export const REPORT_REASONS = ['copyright', 'inappropriate', 'spam', 'other'];
@@ -100,6 +118,30 @@ async function withRatings(sb, docs) {
     return docs;
   }
   return docs.map((d) => ({ ...d, ...summarizeRatings(data.filter((x) => x.document_id === d.id)) }));
+}
+
+/** Thẻ người đăng: tên, ngành, ảnh đại diện đã ký, số tài liệu đã tải lên. */
+async function loadUploader(sb, userId) {
+  const { data: profile, error } = await sb.from('profiles').select('id, full_name, avatar_url, major')
+    .eq('id', userId).maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+  const [[signed], { count, error: cErr }] = await Promise.all([
+    signAvatars(sb, [profile]),
+    sb.from('documents').select('id', { count: 'exact', head: true }).eq('uploader_id', userId),
+  ]);
+  if (cErr) console.error('Đếm tài liệu của người đăng thất bại:', cErr.message);
+  return { ...signed, document_count: cErr ? null : count };
+}
+
+/** Nhận xét kèm đánh giá, gắn tên và ảnh người viết. */
+async function loadReviews(sb, ratings) {
+  const withText = ratings.filter((x) => x.comment).slice(0, MAX_REVIEWS);
+  if (!withText.length) return [];
+  const authors = await loadSignedAuthors(sb, withText.map((x) => x.user_id));
+  return withText.map((x) => ({
+    user_id: x.user_id, stars: x.stars, comment: x.comment, author: authors.get(x.user_id) ?? null,
+  }));
 }
 
 /** Tên tệp khi người dùng tải về: tiêu đề + phần mở rộng thật. */
@@ -284,13 +326,15 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
-      // Tên người tải lên: hồ sơ hiển thị cho mọi sinh viên đã đăng nhập (SRS 2.4.2, RLS profiles_select).
-      const { data: uploader, error: upErr } = await sb.from('profiles').select('full_name')
-        .eq('id', doc.uploader_id).maybeSingle();
-      if (upErr) throw upErr;
-      const { data: ratings, error } = await sb.from('document_ratings').select('user_id, stars')
+      // Hồ sơ người tải lên hiển thị cho mọi sinh viên đã đăng nhập (SRS 2.4.2, RLS profiles_select).
+      const uploader = await loadUploader(sb, doc.uploader_id);
+      // select('*'): CSDL chưa có cột `comment` (chưa chạy migration 0012) vẫn đọc được đánh giá.
+      const { data: ratings, error } = await sb.from('document_ratings').select('*')
         .eq('document_id', doc.id);
       if (error) throw error;
+      const { data: favorite, error: favErr } = await sb.from('document_favorites').select('user_id')
+        .eq('document_id', doc.id).eq('user_id', req.user.id).maybeSingle();
+      if (favErr) console.error('Đọc document_favorites thất bại:', favErr.message);
       const { data: myReport, error: repErr } = await sb.from('reports').select('id')
         .eq('target_type', 'document').eq('target_id', doc.id)
         .eq('reporter_id', req.user.id).eq('status', 'pending').maybeSingle();
@@ -300,8 +344,12 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       res.json({
         ...doc,
         uploader_name: uploader?.full_name ?? null,
+        uploader,
         ...summarizeRatings(ratings),
         my_rating: ratings.find((x) => x.user_id === req.user.id)?.stars ?? null,
+        my_comment: ratings.find((x) => x.user_id === req.user.id)?.comment ?? null,
+        reviews: await loadReviews(sb, ratings),
+        is_favorite: Boolean(favorite),
         my_report_pending: Boolean(myReport),
       });
     } catch (e) {
@@ -375,12 +423,108 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
-      const { error } = await sb.from('document_ratings').upsert(
-        { document_id: doc.id, user_id: req.user.id, stars: req.body.stars },
+      const { stars, comment } = req.body;
+      const row = { document_id: doc.id, user_id: req.user.id, stars };
+      if (comment !== undefined) row.comment = comment;
+      const { error } = await sb.from('document_ratings').upsert(row, { onConflict: 'document_id,user_id' });
+      if (error) throw error;
+      res.json({ my_rating: stars });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Đếm lượt xem: client gọi một lần khi mở trang chi tiết (tách khỏi GET để tải lại dữ liệu không cộng thêm).
+  r.post('/:id/view', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { error } = await sb.rpc('increment_document_view', { p_id: doc.id });
+      if (error) throw error;
+      res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Yêu thích / bỏ yêu thích (gọi lặp lại không đổi kết quả).
+  r.put('/:id/favorite', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { error } = await sb.from('document_favorites').upsert(
+        { document_id: doc.id, user_id: req.user.id },
         { onConflict: 'document_id,user_id' },
       );
       if (error) throw error;
-      res.json({ my_rating: req.body.stars });
+      res.json({ is_favorite: true });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.delete('/:id/favorite', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { error } = await sb.from('document_favorites').delete()
+        .eq('document_id', doc.id).eq('user_id', req.user.id);
+      if (error) throw error;
+      res.json({ is_favorite: false });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Thảo luận dưới tài liệu: ai xem được tài liệu thì xem và gửi được. Trả các bình luận mới nhất, cũ → mới.
+  r.get('/:id/comments', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { data, error, count } = await sb.from('document_comments')
+        .select('id, author_id, content, created_at', { count: 'exact' })
+        .eq('document_id', doc.id).order('created_at', { ascending: false }).limit(MAX_COMMENTS);
+      if (error) throw error;
+      const authors = await loadSignedAuthors(sb, data.map((c) => c.author_id));
+      res.json({
+        items: [...data].reverse().map((c) => ({ ...c, author: authors.get(c.author_id) ?? null })),
+        total: count ?? data.length,
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  r.post('/:id/comments', validate({ params: idParam, body: commentSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const { data, error } = await sb.from('document_comments')
+        .insert({ document_id: doc.id, author_id: req.user.id, content: req.body.content })
+        .select('id, author_id, content, created_at').single();
+      if (error) throw error;
+      const authors = await loadSignedAuthors(sb, [req.user.id]);
+      res.status(201).json({ ...data, author: authors.get(req.user.id) ?? null });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Người viết xóa bình luận của mình; Admin xóa bình luận vi phạm.
+  r.delete('/:id/comments/:commentId', validate({ params: commentParams }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { id, commentId } = req.params;
+      const { data: comment, error } = await sb.from('document_comments').select('id, author_id')
+        .eq('id', commentId).eq('document_id', id).maybeSingle();
+      if (error) throw error;
+      if (!comment) throw notFound('Không tìm thấy bình luận');
+      if (comment.author_id !== req.user.id && req.profile?.role !== 'admin') {
+        throw forbidden('Bạn không có quyền xóa bình luận này');
+      }
+      const { error: delErr } = await sb.from('document_comments').delete().eq('id', comment.id);
+      if (delErr) throw delErr;
+      res.status(204).end();
     } catch (e) {
       next(e);
     }

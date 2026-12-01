@@ -582,8 +582,8 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page .lib-review-input { flex: 1 1 220px; width: auto; border-radius: 12px; }
 .lib-comment { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #eef0f5; }
 .lib-comment:first-child { border-top: 0; padding-top: 0; }
-.library-page .lib-favorite-on,
-.library-page .lib-favorite-on:hover:not(:disabled) { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn,
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled) { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
 .lib-related {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 12px; border: 1px solid #e6e8ef; border-radius: 12px;

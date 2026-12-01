@@ -484,12 +484,14 @@ export default function DocumentDetail() {
                       Tệp {doc.file_type.toUpperCase()} không xem trước được trên trình duyệt, hãy tải xuống để xem.
                     </div>
                   )}
-                  <Button variant="outline-secondary" className={`lib-action lib-action-soft ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
-                    onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}>
-                    <ActionIcon name="heart" filled={doc.is_favorite} />
-                    {doc.is_favorite ? 'Đã yêu thích' : 'Yêu thích'}
-                  </Button>
+                  {/* Hàng nút phụ: Yêu thích, Chia sẻ, (Sửa, Xóa của chủ tài liệu / Admin), Báo cáo. */}
                   <div className="lib-action-row mt-1">
+                    <Button variant="outline-secondary" className={`lib-action lib-action-sm ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
+                      onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}
+                      title={doc.is_favorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}>
+                      <ActionIcon name="heart" filled={doc.is_favorite} />
+                      Yêu thích
+                    </Button>
                     <Button variant="outline-secondary" className="lib-action lib-action-sm" onClick={copyLink} disabled={busy !== ''}>
                       <ActionIcon name="link" />
                       Chia sẻ

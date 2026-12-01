@@ -878,3 +878,10 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn:hover:not(:disabled) { color: #1e293b; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.lib-favorite-on.btn:hover:not(:disabled) { color: #db2777; }
 .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn:hover:not(:disabled) { color: #dc2626; }
+
+/* Hàng nút phụ kiểu phẳng: không viền, nền xám trung tính, rê chuột xám đậm hơn; chỉ chữ và icon mang màu. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn,
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { border: 0; box-shadow: none; transform: none; background: #f1f5f9; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #e2e8f0; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #cbd5e1; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }

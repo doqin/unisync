@@ -199,6 +199,9 @@ async function withVotes(sb, documentId, me, reviews) {
 /** CSDL chưa có cột mới (chưa chạy migration): Postgres 42703 hoặc PostgREST PGRST204. */
 const missingColumn = (error) => ['42703', 'PGRST204'].includes(error?.code);
 
+/** CSDL chưa có bảng mới (chưa chạy migration): Postgres 42P01 hoặc PostgREST PGRST205. */
+const missingTable = (error) => ['42P01', 'PGRST205'].includes(error?.code);
+
 /** Tên tệp khi người dùng tải về: tiêu đề + phần mở rộng thật. */
 const downloadName = (doc) => `${doc.title.replace(/[\/:*?"<>|]/g, '_').slice(0, 150)}.${doc.file_type}`;
 
@@ -487,12 +490,18 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       const { data: existing, error: exErr } = await sb.from('document_ratings').select('user_id')
         .eq('document_id', doc.id).eq('user_id', req.user.id).maybeSingle();
       if (exErr) throw exErr;
-      const save = (row) => (existing
-        ? sb.from('document_ratings').update(row).eq('document_id', doc.id).eq('user_id', req.user.id).select().single()
-        : sb.from('document_ratings').insert({ document_id: doc.id, user_id: req.user.id, ...row }).select().single());
       // Sửa đánh giá: ghi lại thời điểm sửa. CSDL chưa có cột updated_at (chưa chạy 0014) thì lưu không kèm thời gian.
-      let { error } = await save(existing ? { ...changes, updated_at: new Date().toISOString() } : changes);
-      if (existing && missingColumn(error)) ({ error } = await save(changes));
+      const update = async () => {
+        const save = (row) => sb.from('document_ratings').update(row)
+          .eq('document_id', doc.id).eq('user_id', req.user.id).select().single();
+        const result = await save({ ...changes, updated_at: new Date().toISOString() });
+        return missingColumn(result.error) ? save(changes) : result;
+      };
+      let { error } = existing
+        ? await update()
+        : await sb.from('document_ratings').insert({ document_id: doc.id, user_id: req.user.id, ...changes }).select().single();
+      // Hai lần gửi đầu tiên cùng lúc (bấm đúp, hai tab): lần sau trùng khóa thì chuyển sang cập nhật.
+      if (!existing && error?.code === '23505') ({ error } = await update());
       if (error) throw error;
       res.json({ my_rating: stars });
     } catch (e) {
@@ -505,7 +514,10 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
-      const { data, error } = await sb.from('document_ratings').select('*').eq('document_id', doc.id).limit(MAX_ALL_RATINGS);
+      const query = () => sb.from('document_ratings').select('*').eq('document_id', doc.id);
+      // Sắp xếp trước khi giới hạn để giữ các đánh giá mới nhất. CSDL chưa có created_at (chưa chạy 0014) thì lấy không sắp xếp.
+      let { data, error } = await query().order('created_at', { ascending: false }).limit(MAX_ALL_RATINGS);
+      if (missingColumn(error)) ({ data, error } = await query().limit(MAX_ALL_RATINGS));
       if (error) throw error;
       const at = (x) => x.updated_at ?? x.created_at ?? '';
       const sorted = [...data].sort((a, b) => at(b).localeCompare(at(a)));
@@ -538,6 +550,8 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         ? await sb.from('document_rating_votes').delete()
           .eq('document_id', id).eq('rater_id', userId).eq('voter_id', req.user.id)
         : await sb.from('document_rating_votes').upsert({ ...key, helpful }, { onConflict: 'document_id,rater_id,voter_id' });
+      // CSDL chưa có bảng phiếu (chưa chạy migration 0015): báo rõ thay vì "Lỗi máy chủ".
+      if (missingTable(vErr)) throw new HttpError(503, 'Tính năng đánh dấu hữu ích chưa sẵn sàng, vui lòng thử lại sau');
       if (vErr) throw vErr;
       res.json({ my_vote: helpful });
     } catch (e) {

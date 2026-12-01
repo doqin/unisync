@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Dropdown, Modal } from 'react-bootstrap';
 import { api } from '../lib/api.js';
+import { countRoots } from '../lib/comments.js';
 import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Avatar from './Avatar.jsx';
@@ -96,7 +97,7 @@ export default function DocComments({ documentId }) {
       .then((r) => {
         if (!alive) return;
         setItems(r.items); setTotal(r.total); setHasMore(Boolean(r.has_more));
-        setFetched(r.items.filter((c) => !c.parent_id).length);
+        setFetched(countRoots(r.items));
       })
       .catch((e) => alive && setLoadErr(e.message));
     return () => { alive = false; };
@@ -115,7 +116,7 @@ export default function DocComments({ documentId }) {
       });
       setTotal(r.total);
       setHasMore(Boolean(r.has_more));
-      setFetched((n) => n + r.items.filter((c) => !c.parent_id).length);
+      setFetched((n) => n + countRoots(r.items));
     } catch (e) {
       if (gen === generation.current) setErr(`Chưa tải được thêm bình luận: ${e.message}`);
     } finally {
@@ -197,7 +198,7 @@ export default function DocComments({ documentId }) {
       const gone = (c) => c.id === target.id || c.parent_id === target.id;
       const removed = items.filter(gone).length;
       setItems((list) => list.filter((c) => !gone(c)));
-      if (!target.parent_id) setFetched((n) => Math.max(0, n - 1));
+      if (!target.parent_id || !items.some((c) => c.id === target.parent_id)) setFetched((n) => Math.max(0, n - 1));
       setTotal((n) => n - removed);
       if (reply?.parentId === target.id) setReply(null);
     } catch (e) {

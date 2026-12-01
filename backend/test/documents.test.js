@@ -796,6 +796,39 @@ test('vote: chấm hữu ích, đổi ý, bỏ phiếu; không tự chấm; đá
   assert.equal((await send('PUT', `/${doc.id}/ratings/${OTHER}/vote`, { helpful: 'có' })).status, 400);
 });
 
+test('rating: hai lần gửi đầu cùng lúc (trùng khóa) thì cập nhật thay vì lỗi 500', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: USER, stars: 2 });
+  const from = sb.from;
+  let first = true;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t !== 'document_ratings') return q;
+    // Lần đọc đầu chưa thấy đánh giá, nhưng lúc chèn thì đã có.
+    if (first) { first = false; q.maybeSingle = async () => ({ data: null, error: null }); return q; }
+    const insert = q.insert;
+    q.insert = (r) => { insert(r); q.single = async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }); return q; };
+    return q;
+  };
+  assert.equal((await send('PUT', `/${doc.id}/rating`, { stars: 5 })).status, 200);
+  assert.equal(sb.tables.document_ratings.length, 1);
+  assert.equal(sb.tables.document_ratings[0].stars, 5);
+});
+
+test('vote: CSDL chưa có bảng phiếu → 503 kèm lời nhắn rõ ràng', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 4 });
+  const from = sb.from;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t === 'document_rating_votes') q.then = (ok, fail) => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'no table' } }).then(ok, fail);
+    return q;
+  };
+  const res = await send('PUT', `/${doc.id}/ratings/${OTHER}/vote`, { helpful: true });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /hữu ích chưa sẵn sàng/);
+});
+
 test('comments: tải theo đợt bình luận gốc mới nhất, phản hồi đi kèm, before lấy đợt cũ hơn', async () => {
   const doc = ownDoc();
   const add = (n, extra = {}) => {

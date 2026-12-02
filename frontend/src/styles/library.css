@@ -569,7 +569,8 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page .lib-action-sm.btn-outline-danger:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(220, 53, 69, 0.22); }
 
 
-/* Tỉ lệ trang Thư viện: lề hai bên theo Container chung (thẳng hàng thanh menu), chữ trên thẻ nhỏ gọn */
+/* Tỉ lệ trang Thư viện: khung hẹp vừa phải, chữ trên thẻ nhỏ gọn */
+.library-page.lib-browse { max-width: 1180px; }
 .lib-page-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
 .lib-card-body { padding: 18px 20px 14px; }
 .lib-doc-title { font-size: 0.94rem; }

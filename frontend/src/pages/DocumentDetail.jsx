@@ -11,6 +11,7 @@ import { pushRecent, removeRecent } from '../lib/recent.js';
 import StarRating from '../components/StarRating.jsx';
 import BackLink from '../components/BackLink.jsx';
 import DocComments from '../components/DocComments.jsx';
+import DocReview from '../components/DocReview.jsx';
 import DocUploaderCard from '../components/DocUploaderCard.jsx';
 import ErrorRetry from '../components/ErrorRetry.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -74,15 +75,40 @@ export default function DocumentDetail() {
     const t = setTimeout(() => setNotice(''), 2800);
     return () => clearTimeout(t);
   }, [notice]);
+  // Lỗi khi đã có tài liệu cũng tự ẩn (lâu hơn để kịp đọc). Lỗi tải trang (chưa có tài liệu) thì giữ cho nút Thử lại.
+  useEffect(() => {
+    if (!err || !doc) return undefined;
+    const t = setTimeout(() => setErr(''), 6000);
+    return () => clearTimeout(t);
+  }, [err, doc]);
   const [preview, setPreview] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewFull, setPreviewFull] = useState(false); // hộp xem trước đang phóng toàn màn hình
   const [reloadKey, setReloadKey] = useState(0); // tăng lên để tải lại (nút "Thử lại")
-  const [related, setRelated] = useState([]); // tài liệu khác cùng môn
+  const [related, setRelated] = useState(null); // tài liệu khác cùng môn
   const [review, setReview] = useState({ stars: 0, comment: '' }); // đánh giá đang soạn
+  const [editingReview, setEditingReview] = useState(false);
+  const [allRatings, setAllRatings] = useState(null); // { items, error } khi hộp "tất cả đánh giá" mở
+  const [ratingFilter, setRatingFilter] = useState(0); // 0: tất cả; 1–5: theo số sao
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
   const [reportErr, setReportErr] = useState('');
+
+  // Số thứ tự yêu cầu đánh giá / yêu thích / hữu ích: kết quả cũ không được ghi đè trạng thái mới.
+  const rateSeq = useRef(0);
+  const favSeq = useRef(0);
+  const voteSeq = useRef({});
+
+  // Chuyển sang tài liệu khác (ví dụ bấm "Tài liệu liên quan"): đóng mọi ô đang mở và bỏ kết quả còn chờ của tài liệu cũ.
+  useEffect(() => {
+    rateSeq.current += 1;
+    favSeq.current += 1;
+    voteSeq.current = {};
+    setEditing(false); setEditingReview(false); setAllRatings(null);
+    setPreviewOpen(false); setReportOpen(false); setConfirmDelete(false);
+    setBusy(''); setNotice('');
+  }, [id]);
 
   useEffect(() => {
     let alive = true;
@@ -93,7 +119,7 @@ export default function DocumentDetail() {
         setDoc(d);
         pushRecent(d);
         setForm({ title: d.title, description: d.description ?? '' });
-        setReview({ stars: d.my_rating ?? 0, comment: d.my_comment ?? '' });
+        setReview({ stars: d.my_rating ?? 0, comment: '' });
         const s = subjects.find((x) => x.id === d.group_id);
         setSubject(s ? (s.code ? `${s.code} – ${s.name}` : s.name) : '');
       })
@@ -160,14 +186,21 @@ export default function DocumentDetail() {
   useEffect(() => {
     if (!doc?.group_id) return undefined;
     let alive = true;
+    setRelated(null); // đang tải: chưa hiện khối
     api(`/documents?group_id=${doc.group_id}&page=1`)
       .then((r) => { if (alive) setRelated(r.items.filter((d) => d.id !== doc.id).slice(0, 4)); })
-      .catch(() => alive && setRelated([]));
+      .catch(() => alive && setRelated(null));
     return () => { alive = false; };
   }, [doc?.id, doc?.group_id]);
 
   // Tài liệu liên quan cùng môn: chỉ hiện mã môn (phần trước dấu gạch).
   const subjectCode = subject.split(' – ')[0];
+
+  // Nhận xét có nội dung (của mình đứng đầu nếu có), dùng cho khung "Nhận xét".
+  const withText = (doc?.reviews ?? []).filter((r) => r.comment);
+  // Danh sách chỉ gửi tối đa 20 đánh giá nên tổng số nhận xét tính từ số lượt trừ các lượt chỉ chấm sao.
+  const commentCount = Math.max(withText.length,
+    (doc?.rating_count ?? 0) - (doc?.stars_only_count ?? 0) - (doc?.my_rating && !doc?.my_comment ? 1 : 0));
 
   const PREVIEWABLE = ['pdf', 'png', 'jpg', 'webp'];
   const isImage = doc && ['png', 'jpg', 'webp'].includes(doc.file_type);
@@ -193,6 +226,7 @@ export default function DocumentDetail() {
     try {
       const { url } = await api(`/documents/${id}/preview`);
       setPreview(url);
+      setPreviewFull(false);
       setPreviewOpen(true);
     } catch (e) {
       setErr(e.message);
@@ -203,19 +237,46 @@ export default function DocumentDetail() {
 
   // Hiện đánh giá và báo đã ghi nhận ngay khi gửi (lưu lên server mất 1–2 giây), lỗi thì trả lại như cũ.
   // rateSeq: gửi liên tiếp nhiều lần thì chỉ lấy kết quả của lần cuối.
-  const rateSeq = useRef(0);
   async function rate(e) {
     e.preventDefault();
     const { stars } = review;
     if (!stars) return;
     const seq = ++rateSeq.current;
-    const before = { my_rating: doc.my_rating, my_comment: doc.my_comment };
+    const before = {
+      my_rating: doc.my_rating, my_comment: doc.my_comment,
+      rating_avg: doc.rating_avg, rating_count: doc.rating_count, reviews: doc.reviews, rating_dist: doc.rating_dist,
+    };
     const body = { stars };
     const comment = review.comment.trim();
-    // Chỉ gửi nhận xét khi có thay đổi (rỗng = xóa nhận xét cũ).
-    if (comment !== (doc.my_comment ?? '')) body.comment = comment || null;
+    // Đang sửa: ô trống là xóa nhận xét. Đánh giá lần đầu: chỉ gửi khi có nhận xét.
+    if (editingReview) body.comment = comment || null;
+    else if (comment) body.comment = comment;
     setErr('');
-    setDoc((d) => ({ ...d, my_rating: stars, my_comment: comment || null }));
+    // Tính ngay điểm trung bình, số lượt và nhận xét của mình (đưa lên đầu) để không phải chờ server.
+    setDoc((d) => {
+      const count = d.rating_count ?? 0;
+      const sum = (d.rating_avg ?? 0) * count - (d.my_rating ?? 0) + stars;
+      const nextCount = d.my_rating ? count : count + 1;
+      const myComment = editingReview ? comment || null : comment || d.my_comment;
+      const old = (d.reviews ?? []).find((r) => r.user_id === user.id);
+      const others = (d.reviews ?? []).filter((r) => r.user_id !== user.id);
+      const now = new Date().toISOString();
+      const mine = {
+        user_id: user.id, stars, comment: myComment,
+        created_at: old?.created_at ?? now, updated_at: d.my_rating ? now : null,
+        author: { full_name: profile?.full_name, avatar_url: profile?.avatar_url },
+      };
+      const dist = { ...(d.rating_dist ?? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }) };
+      if (d.my_rating) dist[d.my_rating] = Math.max(0, dist[d.my_rating] - 1);
+      dist[stars] += 1;
+      return {
+        ...d, my_rating: stars, my_comment: myComment,
+        rating_count: nextCount, rating_avg: Math.round((sum / nextCount) * 10) / 10,
+        reviews: [mine, ...others], rating_dist: dist,
+      };
+    });
+    setReview({ stars, comment: '' }); // gửi xong thì ô nhập trống
+    setEditingReview(false); // đã đánh giá: ẩn ô đánh giá, chỉ còn nút sửa
     setNotice('Đã ghi nhận đánh giá của bạn');
     try {
       await api(`/documents/${id}/rating`, { method: 'PUT', body });
@@ -224,19 +285,58 @@ export default function DocumentDetail() {
     } catch (e2) {
       if (seq !== rateSeq.current) return;
       setDoc((d) => ({ ...d, ...before }));
+      // Mở lại ô đánh giá với nội dung vừa gõ để gửi lại.
+      setReview((r) => ({ stars: r.stars || stars, comment: r.comment || comment }));
+      setEditingReview(Boolean(before.my_rating));
       setNotice('');
       setErr(`Chưa lưu được đánh giá: ${e2.message}`);
     }
   }
 
+  // Chấm "hữu ích" cho một đánh giá: đổi ngay ở cả danh sách ngoài trang và trong hộp "tất cả đánh giá", lỗi thì trả lại.
+  async function voteReview(raterId, helpful) {
+    const seq = (voteSeq.current[raterId] ?? 0) + 1;
+    voteSeq.current[raterId] = seq;
+    const find = (list) => list?.find((r) => r.user_id === raterId);
+    const before = find(doc.reviews) ?? find(allRatings?.items);
+    if (!before) return;
+    const prev = { my_vote: before.my_vote ?? null, helpful_count: before.helpful_count ?? 0 };
+    const patch = (values) => {
+      const apply = (list) => list?.map((r) => (r.user_id === raterId ? { ...r, ...values } : r));
+      setDoc((d) => ({ ...d, reviews: apply(d.reviews) }));
+      setAllRatings((cur) => (cur?.items ? { ...cur, items: apply(cur.items) } : cur));
+    };
+    patch({
+      my_vote: helpful,
+      helpful_count: prev.helpful_count - (prev.my_vote === true ? 1 : 0) + (helpful === true ? 1 : 0),
+    });
+    try {
+      await api(`/documents/${id}/ratings/${raterId}/vote`, { method: 'PUT', body: { helpful } });
+    } catch (e) {
+      if (voteSeq.current[raterId] !== seq) return;
+      patch(prev);
+      setErr(`Chưa lưu được: ${e.message}`);
+    }
+  }
+
+  // Hộp "Xem tất cả đánh giá": mở ngay với khung chờ, tải danh sách đầy đủ ở sau.
+  async function openAllRatings() {
+    setRatingFilter(0);
+    setAllRatings({ items: null, error: '' });
+    try {
+      const { items } = await api(`/documents/${id}/ratings`);
+      setAllRatings((cur) => cur && { items, error: '' });
+    } catch (e) {
+      setAllRatings((cur) => cur && { items: null, error: e.message });
+    }
+  }
+
   // Đổi trạng thái yêu thích ngay khi bấm; favSeq bỏ qua lỗi của lần bấm cũ.
-  const favSeq = useRef(0);
   async function toggleFavorite() {
     const seq = ++favSeq.current;
     const next = !doc.is_favorite;
     setErr('');
     setDoc((d) => ({ ...d, is_favorite: next }));
-    setNotice(next ? 'Đã thêm vào yêu thích' : 'Đã bỏ yêu thích');
     try {
       await api(`/documents/${id}/favorite`, { method: next ? 'PUT' : 'DELETE' });
     } catch (e) {
@@ -318,16 +418,23 @@ export default function DocumentDetail() {
     content = (
       <Card className="lib-panel">
         <Card.Body className="p-3 p-sm-4">
-        {err && <Alert variant="danger">{err}</Alert>}
-        {notice && (
-          <div className="lib-toast-layer" aria-live="polite">
-          <div className="lib-notice-pill lib-notice-toast" role="status">
+        {/* Thông báo thành công và lỗi cùng dạng viên nổi phía trên; lỗi ưu tiên hiện, có nút đóng. */}
+        {(err || notice) && (
+          <div className="lib-toast-layer" aria-live={err ? 'assertive' : 'polite'}>
+          <div className={`lib-notice-pill lib-notice-toast ${err ? 'lib-notice-error' : ''}`} role={err ? 'alert' : 'status'}>
             <span className="lib-notice-icon" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
+                <path d={err ? 'M12 7v6M12 17h.01' : 'M5 12.5l4.5 4.5L19 7.5'} />
               </svg>
             </span>
-            <span>{notice}</span>
+            <span>{err || notice}</span>
+            {err && (
+              <button type="button" className="lib-notice-close" onClick={() => setErr('')} aria-label="Đóng thông báo lỗi">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
           </div>
           </div>
         )}
@@ -388,37 +495,44 @@ export default function DocumentDetail() {
               <span className="fw-bold">Đánh giá trung bình:</span>
               {doc.rating_count ? (
                 <>
-                  <span className="fs-5 fw-bold">{doc.rating_avg.toLocaleString('vi-VN')}/5</span>
+                  <span className="fs-5 fw-bold">{doc.rating_avg.toLocaleString('vi-VN', { minimumFractionDigits: 1 })}/5</span>
                   <StarRating value={doc.rating_avg} />
-                  <span className="text-muted">({doc.rating_count} lượt đánh giá)</span>
+                  <button type="button" className="lib-all-ratings-btn" onClick={openAllRatings}>
+                    ({doc.rating_count} lượt đánh giá)
+                  </button>
                 </>
               ) : <span className="text-muted">Chưa có đánh giá</span>}
+              {doc.my_rating && !editingReview && (
+                <span className="lib-my-rating-inline ms-sm-auto">
+                  <span className="text-muted">Bạn:</span>
+                  <span className="lib-review-stars"><StarRating value={doc.my_rating} /></span>
+                  <button type="button" className="lib-review-edit"
+                    onClick={() => { setReview({ stars: doc.my_rating, comment: doc.my_comment ?? '' }); setEditingReview(true); }}>
+                    <ActionIcon name="edit" size={14} />
+                    Sửa
+                  </button>
+                </span>
+              )}
             </div>
+            {(!doc.my_rating || editingReview) && (
             <Form className="lib-my-rating" onSubmit={rate}>
-              <div className="lib-my-rating-label">Đánh giá của bạn</div>
+              <div className="lib-my-rating-label">{editingReview ? 'Sửa đánh giá của bạn' : 'Đánh giá của bạn'}</div>
               <div className="d-flex align-items-center flex-wrap gap-2">
                 <StarRating value={review.stars} onChange={(stars) => setReview((r) => ({ ...r, stars }))} label="Đánh giá của bạn" />
                 <Form.Control className="lib-review-input" value={review.comment} maxLength={500}
                   onChange={(e) => setReview((r) => ({ ...r, comment: e.target.value }))}
                   placeholder="Viết nhận xét của bạn tại đây…" aria-label="Nhận xét của bạn" />
-                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>Gửi đánh giá</Button>
+                {editingReview && (
+                  <Button variant="outline-secondary" className="lib-action lib-action-soft px-3"
+                    onClick={() => setEditingReview(false)}>
+                    Hủy
+                  </Button>
+                )}
+                <Button type="submit" className="lib-action px-3" disabled={!review.stars}>
+                  {editingReview ? 'Lưu' : 'Gửi đánh giá'}
+                </Button>
               </div>
             </Form>
-            {doc.reviews?.length > 0 && (
-              <ul className="list-unstyled mb-0 mt-3" aria-label="Nhận xét về tài liệu">
-                {doc.reviews.map((r) => (
-                  <li key={r.user_id} className="lib-comment">
-                    <Avatar src={r.author?.avatar_url} name={r.author?.full_name} size={36} decorative />
-                    <div className="lib-min-w-0">
-                      <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <span className="fw-semibold">{r.author?.full_name ?? 'Người dùng'}</span>
-                        <StarRating value={r.stars} />
-                      </div>
-                      <div className="text-break">{r.comment}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             )}
           </>
         )}
@@ -428,12 +542,28 @@ export default function DocumentDetail() {
   }
 
   return (
-    <Container className="py-4 library-page" style={{ maxWidth: twoColumns ? 1080 : 720 }}>
+    <Container className="py-4 library-page lib-detail">
       <BackLink />
       {/* Từ 992px: nội dung và thảo luận bên trái, thao tác, tài liệu liên quan và người đăng bên phải; màn hình nhỏ xếp một cột. */}
       <Row className="g-3 align-items-start">
         <Col xs={12} lg={twoColumns ? 8 : 12}>
           {content}
+          {doc && !loading && !editing && withText.length > 0 && (
+            <Card as="section" className="lib-panel mt-3" aria-labelledby="doc-reviews-title">
+              <Card.Body className="p-3 p-sm-4">
+                <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <h2 id="doc-reviews-title" className="h6 fw-bold mb-0">Nhận xét ({commentCount})</h2>
+                  <button type="button" className="lib-all-ratings-btn" onClick={openAllRatings}>Xem tất cả</button>
+                </div>
+                <ul className="list-unstyled mb-0 lib-review-list">
+                  {withText.slice(0, 2).map((r) => (
+                    <DocReview key={r.user_id} review={r} mine={r.user_id === user?.id}
+                      onVote={(helpful) => voteReview(r.user_id, helpful)} />
+                  ))}
+                </ul>
+              </Card.Body>
+            </Card>
+          )}
           {doc && !loading && !editing && <DocComments key={doc.id} documentId={doc.id} />}
         </Col>
         {loading && (
@@ -483,13 +613,15 @@ export default function DocumentDetail() {
                       Tệp {doc.file_type.toUpperCase()} không xem trước được trên trình duyệt, hãy tải xuống để xem.
                     </div>
                   )}
-                  <Button variant="outline-secondary" className={`lib-action lib-action-soft ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
-                    onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}>
-                    <ActionIcon name="heart" filled={doc.is_favorite} />
-                    {doc.is_favorite ? 'Đã yêu thích' : 'Yêu thích'}
-                  </Button>
+                  {/* Hàng nút phụ: Yêu thích, Chia sẻ, (Sửa, Xóa của chủ tài liệu / Admin), Báo cáo. */}
                   <div className="lib-action-row mt-1">
-                    <Button variant="outline-secondary" className="lib-action lib-action-sm" onClick={copyLink} disabled={busy !== ''}>
+                    <Button variant="outline-secondary" className={`lib-action lib-action-sm lib-favorite ${doc.is_favorite ? 'lib-favorite-on' : ''}`}
+                      onClick={toggleFavorite} aria-pressed={Boolean(doc.is_favorite)}
+                      title={doc.is_favorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}>
+                      <ActionIcon name="heart" filled={doc.is_favorite} />
+                      Yêu thích
+                    </Button>
+                    <Button variant="outline-secondary" className="lib-action lib-action-sm lib-share" onClick={copyLink} disabled={busy !== ''}>
                       <ActionIcon name="link" />
                       Chia sẻ
                     </Button>
@@ -525,9 +657,10 @@ export default function DocumentDetail() {
                 </Card.Body>
               </Card>
             )}
-            {related.length > 0 && (
+            {related && (
               <section className="card lib-panel p-3 mb-3" aria-label="Tài liệu liên quan">
                 <h2 className="h6 fw-bold mb-3">Tài liệu liên quan</h2>
+                {related.length === 0 && <p className="small text-muted mb-0">Chưa có tài liệu khác cùng môn.</p>}
                 <div className="d-grid gap-2">
                   {related.map((d) => (
                     <Link key={d.id} to={`/library/${d.id}`} className="lib-related">
@@ -551,19 +684,24 @@ export default function DocumentDetail() {
         )}
       </Row>
 
-      <Modal show={previewOpen} onHide={() => setPreviewOpen(false)} size="xl" fullscreen="md-down" centered scrollable>
-        <Modal.Header closeButton>
+      <Modal show={previewOpen} onHide={() => setPreviewOpen(false)} size="xl" fullscreen={previewFull ? true : 'md-down'} centered scrollable>
+        <Modal.Header closeButton className="lib-preview-header">
           <Modal.Title as="h2" className="h6 text-truncate mb-0">{doc?.title}</Modal.Title>
-          {preview && (
-            <a href={preview} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-secondary ms-auto me-2">
-              Mở ở tab mới
-            </a>
-          )}
+          {/* Điện thoại (dưới 768px) hộp đã toàn màn hình sẵn nên không cần nút. */}
+          <button type="button" className="lib-preview-full ms-auto d-none d-md-grid" onClick={() => setPreviewFull((v) => !v)}
+            aria-pressed={previewFull} aria-label={previewFull ? 'Thu nhỏ' : 'Toàn màn hình'}
+            title={previewFull ? 'Thu nhỏ' : 'Toàn màn hình'}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={previewFull
+                ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
+                : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+            </svg>
+          </button>
         </Modal.Header>
         <Modal.Body className="p-0 text-center bg-light">
           {preview && (isImage
             ? <img src={preview} alt={`Xem trước ${doc?.title}`} className="img-fluid" />
-            : <iframe title={`Xem trước ${doc?.title}`} src={preview} className="w-100 d-block" style={{ height: '75vh', border: 0 }} />)}
+            : <iframe title={`Xem trước ${doc?.title}`} src={`${preview}#navpanes=1&view=FitH`} className="w-100 d-block" style={{ height: previewFull ? 'calc(100vh - 60px)' : '75vh', border: 0 }} />)}
         </Modal.Body>
       </Modal>
 
@@ -620,6 +758,55 @@ export default function DocumentDetail() {
             </div>
           </Modal.Footer>
         </Form>
+      </Modal>
+
+      {/* Hộp cao cố định: tiêu đề và bộ lọc đứng yên, chỉ danh sách cuộn bên trong. */}
+      <Modal show={Boolean(allRatings)} onHide={() => setAllRatings(null)} centered
+        className="library-page lib-detail" dialogClassName="lib-all-ratings-dialog" aria-labelledby="all-ratings-title">
+        <Modal.Header closeButton>
+          <Modal.Title as="h2" id="all-ratings-title" className="h6 fw-bold mb-0">
+            Tất cả đánh giá{doc?.rating_count ? ` (${doc.rating_count})` : ''}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="lib-all-ratings-body">
+          {allRatings?.items && (
+            <div className="lib-rating-filter" role="group" aria-label="Lọc theo số sao">
+              {[0, 5, 4, 3, 2, 1].map((n) => {
+                const count = n ? allRatings.items.filter((x) => x.stars === n).length : allRatings.items.length;
+                return (
+                  <button key={n} type="button" className={`lib-rating-chip ${ratingFilter === n ? 'active' : ''}`}
+                    aria-pressed={ratingFilter === n} onClick={() => setRatingFilter(n)} disabled={n > 0 && !count}>
+                    {n ? `${n}★` : 'Tất cả'} <span className="lib-rating-chip-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="lib-all-ratings-scroll">
+          {allRatings?.error && (
+            <Alert variant="danger" className="d-flex align-items-center justify-content-between gap-2 py-2">
+              <span>Không tải được danh sách: {allRatings.error}</span>
+              <Button size="sm" variant="outline-danger" onClick={openAllRatings}>Thử lại</Button>
+            </Alert>
+          )}
+          {allRatings && !allRatings.items && !allRatings.error && (
+            <div aria-busy="true" aria-label="Đang tải danh sách đánh giá">
+              {[0, 1, 2].map((i) => <div key={i} className="lib-skeleton mb-3" style={{ height: 48 }} />)}
+            </div>
+          )}
+          {allRatings?.items && (
+            <ul className="list-unstyled mb-0 lib-review-list">
+              {allRatings.items.filter((x) => !ratingFilter || x.stars === ratingFilter).map((r) => (
+                <DocReview key={r.user_id} review={r} mine={r.user_id === user?.id}
+                  onVote={(helpful) => voteReview(r.user_id, helpful)} />
+              ))}
+            </ul>
+          )}
+          {allRatings?.items && !allRatings.items.some((x) => !ratingFilter || x.stars === ratingFilter) && (
+            <p className="text-muted small mb-0">Chưa có đánh giá nào.</p>
+          )}
+          </div>
+        </Modal.Body>
       </Modal>
 
       <Modal show={confirmDelete} onHide={() => busy !== 'delete' && setConfirmDelete(false)} centered>

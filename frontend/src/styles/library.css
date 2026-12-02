@@ -8,9 +8,13 @@
 }
 .lib-doc-card-link:hover .lib-doc-card,
 .lib-doc-card-link:focus-visible .lib-doc-card {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.09);
-  border-color: rgba(13, 110, 253, 0.35);
+  /* Cùng kiểu với thẻ nhóm (groups.css): viền và bóng tím nhạt theo màu chính, nhấc nhẹ 2px. */
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -12px rgba(var(--bs-primary-rgb), 0.2);
+  border-color: rgba(var(--bs-primary-rgb), 0.28);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-doc-card-link:hover .lib-doc-card, .lib-doc-card-link:focus-visible .lib-doc-card { transform: none; }
 }
 .lib-doc-card-link:focus-visible { outline: none; }
 .lib-doc-title { line-height: 1.35; }
@@ -307,7 +311,7 @@
   position: fixed;
   left: 0;
   right: 0;
-  top: 76px;
+  top: 92px; /* dưới hẳn thanh menu (cao khoảng 74px), không bị che hay sát mép */
   display: flex;
   justify-content: center;
   padding: 0 16px;
@@ -579,13 +583,373 @@ html:has(.library-page) { scrollbar-gutter: stable; }
 .library-page .lib-review-input { flex: 1 1 220px; width: auto; border-radius: 12px; }
 .lib-comment { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #eef0f5; }
 .lib-comment:first-child { border-top: 0; padding-top: 0; }
-.library-page .lib-favorite-on,
-.library-page .lib-favorite-on:hover:not(:disabled) { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn,
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled) { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
 .lib-related {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 12px; border: 1px solid #e6e8ef; border-radius: 12px;
   color: inherit; text-decoration: none;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
-.lib-related:hover { color: inherit; border-color: #c7d2fe; background: #f8fafc; }
+.lib-related:hover { color: inherit; border-color: rgba(var(--bs-primary-rgb), 0.28); background: #fff; box-shadow: 0 8px 20px -12px rgba(var(--bs-primary-rgb), 0.2); }
 .lib-related:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+
+/* Trang chi tiết: tỉ lệ gọn (chữ, nút, khoảng cách nhỏ hơn mặc định). Điện thoại giữ cỡ chữ mặc định cho dễ đọc và dễ bấm. */
+@media (min-width: 576px) {
+  .library-page.lib-detail { font-size: 0.875rem; }
+  .lib-detail .btn, .lib-detail .form-control { font-size: 0.85rem; }
+  .lib-detail h2.h6 { font-size: 0.92rem; }
+  .lib-detail .lib-detail-title { font-size: 1.4rem; }
+  .lib-detail .small { font-size: 0.78rem; }
+  .lib-detail .fs-5 { font-size: 1.05rem !important; }
+  .lib-detail .card-body.p-sm-4 { padding: 1.25rem !important; }
+  .lib-detail hr.my-4 { margin-block: 1rem !important; }
+  .lib-detail .lib-type-pill { padding: 3px 8px; font-size: 0.68rem; }
+  .lib-detail .lib-my-rating { padding: 12px 14px; }
+  .lib-detail .lib-my-rating-label { font-size: 0.7rem; }
+  .lib-detail .lib-star-btn { font-size: 1.35rem; }
+  .lib-detail .lib-stars-readonly { font-size: 1.05rem; }
+  .library-page.lib-detail .lib-action { border-radius: 10px; }
+  .library-page.lib-detail .lib-action-main { padding-block: 9px; }
+  .library-page.lib-detail .lib-action-soft { padding-block: 7px; }
+  .library-page.lib-detail .lib-action-sm { padding-block: 6px; font-size: 0.75rem; }
+  .lib-detail .lib-action svg { width: 15px; height: 15px; }
+}
+
+/* Nút phụ ở cột phải: cùng viền nhạt cho cân với nút "Xem trước" và "Yêu thích". */
+.library-page.lib-detail .lib-action-sm.btn-outline-secondary { border-color: #e2e8f0; color: #1e293b; background: #fff; }
+.library-page.lib-detail .lib-action-sm.btn-outline-secondary:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { border-color: #fecdd3; background: #fff1f2; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #fff; border-color: #dc3545; background: #dc3545; }
+
+/* Trang chi tiết: các khối và nút cao, thoáng hơn (giữ nguyên cỡ chữ). */
+@media (min-width: 576px) {
+  .lib-detail .card-body.p-sm-4 { padding: 1.75rem !important; }
+  .lib-detail section.lib-panel.p-3 { padding: 1.25rem !important; }
+  .lib-detail hr.my-4 { margin-block: 1.5rem !important; }
+  .lib-detail .lib-my-rating { padding: 18px 16px; }
+  .library-page.lib-detail .lib-action-main { padding-block: 13px; }
+  .library-page.lib-detail .lib-action-soft { padding-block: 11px; }
+  .library-page.lib-detail .lib-action-sm { padding-block: 10px; }
+  .lib-detail .form-control, .library-page.lib-detail form .lib-action { min-height: 44px; }
+  .lib-detail .lib-related { padding-block: 14px; }
+}
+
+/* Thông báo lỗi dạng viên nổi (cùng kiểu thông báo thành công, tông đỏ). */
+.lib-notice-pill.lib-notice-error { border-color: #fecdd3; background: #fff1f2; color: #9f1239; }
+.lib-notice-toast.lib-notice-error { box-shadow: 0 8px 24px rgba(225, 29, 72, 0.16); }
+.lib-notice-error .lib-notice-icon { background: #e11d48; }
+.lib-notice-close {
+  display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 2px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: 0.7;
+}
+.lib-notice-close:hover { opacity: 1; background: rgba(225, 29, 72, 0.1); }
+.lib-notice-close:focus-visible { outline: 2px solid #e11d48; outline-offset: 1px; }
+
+/* Bo góc khung thông báo và ô nhận xét theo các khối khác của trang chi tiết. */
+.library-page.lib-detail .alert,
+.library-page.lib-detail .lib-review-input { border-radius: 12px; }
+
+/* ---------- Thảo luận kiểu Facebook ---------- */
+.lib-cmt { display: flex; align-items: flex-start; gap: 8px; }
+.lib-cmt.is-pending { opacity: 0.55; }
+.lib-cmt-avatar { flex-shrink: 0; line-height: 0; }
+.lib-cmt-main { flex: 1 1 auto; min-width: 0; }
+.lib-cmt-composer { margin-bottom: 18px; }
+
+.lib-cmt-line { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.lib-cmt-bubble {
+  min-width: 0; max-width: 100%; padding: 8px 12px; border-radius: 18px;
+  background: #f0f2f5; overflow-wrap: anywhere;
+}
+.lib-cmt-name { display: block; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; color: #050505; text-decoration: none; }
+.lib-cmt-name:hover { text-decoration: underline; }
+.lib-cmt-text { font-size: 0.9375rem; line-height: 1.35; color: #050505; white-space: pre-wrap; }
+
+.lib-cmt-meta { display: flex; align-items: center; gap: 14px; padding: 3px 12px 0; font-size: 0.75rem; color: #65676b; }
+.lib-cmt-action, .lib-cmt-link, .lib-thread-toggle {
+  padding: 0; border: 0; background: none; font-weight: 600; color: #65676b;
+}
+.lib-cmt-action:hover, .lib-thread-toggle:hover { text-decoration: underline; }
+.lib-cmt-link { color: var(--bs-primary); font-weight: 500; }
+.lib-thread-toggle { font-size: 0.875rem; padding: 4px 0; }
+
+/* Nút ⋯ bên cạnh bong bóng: có chuột thì hiện khi rê vào bình luận; cảm ứng thì luôn hiện. */
+.lib-cmt-more {
+  display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0;
+  border: 0; border-radius: 50%; background: transparent; color: #65676b;
+}
+.lib-cmt-more:hover, .lib-cmt-more[aria-expanded="true"] { background: #f0f2f5; color: #050505; }
+.lib-cmt-more:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+@media (hover: hover) {
+  .lib-cmt-menu { opacity: 0; transition: opacity 0.15s ease; }
+  .lib-cmt:hover .lib-cmt-menu, .lib-cmt-menu:focus-within, .lib-cmt-menu.show { opacity: 1; }
+}
+.lib-cmt-dropdown { min-width: 140px; padding: 6px; border: 0; border-radius: 12px; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16); }
+.lib-cmt-dropdown .dropdown-item { padding: 8px 12px; border-radius: 8px; font-weight: 500; }
+
+/* Ô nhập bo tròn, nút gửi nằm trong ô */
+.lib-pill {
+  display: flex; align-items: flex-end; gap: 4px; padding: 4px 4px 4px 14px;
+  border: 1px solid transparent; border-radius: 20px; background: #f0f2f5;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.lib-pill:focus-within { border-color: rgba(var(--bs-primary-rgb), 0.35); background: #fff; }
+.lib-pill.is-disabled { opacity: 0.7; }
+.lib-pill-input {
+  flex: 1 1 auto; min-width: 0; padding: 6px 0; border: 0; outline: 0; resize: none;
+  background: transparent; font-size: 0.9375rem; line-height: 1.4; color: #050505;
+}
+.lib-pill-send {
+  display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--bs-primary);
+}
+.lib-pill-send:hover:not(:disabled) { background: rgba(var(--bs-primary-rgb), 0.1); }
+.lib-pill-send:disabled { color: #bcc0c4; }
+.lib-pill-send:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Cây phản hồi: đường dọc từ ảnh bình luận gốc, mỗi phản hồi nối bằng một góc bo (chữ L). */
+.lib-thread { position: relative; margin-bottom: 14px; }
+.lib-thread.has-children > .lib-cmt { position: relative; }
+.lib-thread.has-children > .lib-cmt::after {
+  content: ''; position: absolute; left: 17px; top: 40px; bottom: 0; border-left: 2px solid #e4e6eb;
+}
+.lib-thread-children { margin-left: 17px; padding-left: 30px; }
+.lib-thread-child { position: relative; padding-top: 8px; }
+.lib-thread-child::before {
+  content: ''; position: absolute; left: -30px; top: 0; width: 24px; height: 22px;
+  border-left: 2px solid #e4e6eb; border-bottom: 2px solid #e4e6eb; border-bottom-left-radius: 12px;
+}
+.lib-thread-child:not(:last-child)::after {
+  content: ''; position: absolute; left: -30px; top: 0; bottom: 0; border-left: 2px solid #e4e6eb;
+}
+
+/* Ô nhập trong khung bo tròn: viền và vòng sáng nằm ở khung ngoài, ô bên trong không có viền khi focus. */
+.library-page .lib-pill-input:focus,
+.library-page .lib-pill-input:focus-visible { outline: none; box-shadow: none; border: 0; }
+.lib-pill:focus-within { box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), 0.12); }
+/* Menu ⋯: rê chuột và chọn bằng bàn phím cùng màu nhạt như các menu khác của thư viện (không dùng xanh mặc định). */
+.lib-cmt-dropdown .dropdown-item { color: #1e293b; transition: background-color 0.15s ease, color 0.15s ease; }
+.lib-cmt-dropdown .dropdown-item:hover,
+.lib-cmt-dropdown .dropdown-item:focus,
+.lib-cmt-dropdown .dropdown-item:active { background: rgba(var(--bs-primary-rgb), 0.08); color: var(--bs-primary); }
+.lib-cmt-dropdown .dropdown-item.text-danger { color: #dc2626 !important; }
+.lib-cmt-dropdown .dropdown-item.text-danger:hover,
+.lib-cmt-dropdown .dropdown-item.text-danger:focus,
+.lib-cmt-dropdown .dropdown-item.text-danger:active { background: #fff1f2; color: #b91c1c !important; }
+/* Lỗi ở phần thảo luận: cùng kiểu viên thông báo, nằm ngay dưới ô nhập. */
+.lib-cmt-error { margin: -6px 0 16px; border-radius: 12px; font-size: 0.875rem; }
+
+/* Hàng nút phụ: cùng viền xám, nền trắng như "Chia sẻ"; chỉ chữ và icon mang màu (tim đỏ khi đã yêu thích, Báo cáo đỏ). */
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn,
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { border-color: #e2e8f0; background: #fff; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn { color: #e11d48; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger { color: #dc2626; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; box-shadow: none; }
+.library-page.lib-detail .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled) { color: #be123c; }
+.library-page.lib-detail .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; }
+
+/* Hiệu ứng rê cho hàng nút phụ: nhấc nhẹ, bóng mềm và nền nhạt theo màu của từng nút (bình thường vẫn trắng). */
+.library-page.lib-detail .lib-action-row .lib-action-sm { transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease; }
+.library-page.lib-detail .lib-action-row .lib-action-sm:hover:not(:disabled) { transform: translateY(-1px); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-secondary:not(.lib-favorite):hover:not(:disabled) { color: var(--bs-primary); border-color: rgba(var(--bs-primary-rgb), 0.35); background: rgba(var(--bs-primary-rgb), 0.06); box-shadow: 0 4px 12px rgba(var(--bs-primary-rgb), 0.12); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn:hover:not(:disabled),
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite:hover:not(:disabled) { color: #be123c; border-color: #fda4af; background: #fff1f2; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.14); }
+@media (prefers-reduced-motion: reduce) { .library-page.lib-detail .lib-action-row .lib-action-sm:hover:not(:disabled) { transform: none; } }
+
+/* Báo cáo dùng tông cam (cảnh báo) để khác hẳn tông hồng của Yêu thích. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger { color: #d97706; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b45309; border-color: #fcd34d; background: #fffbeb; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.16); }
+
+/* Màu cuối cùng: Yêu thích hồng (pink), Báo cáo đỏ. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn { color: #db2777; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite:hover:not(:disabled) { color: #be185d; border-color: #f9a8d4; background: #fdf2f8; box-shadow: 0 4px 12px rgba(219, 39, 119, 0.14); }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger { color: #dc2626; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger:hover:not(:disabled) { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.14); }
+
+/* Đánh giá của mình: nhãn "Bạn" và nút Sửa ngay trên dòng. */
+.lib-you-badge { padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.1); }
+.lib-review-edit {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 0; border-radius: 8px;
+  background: transparent; font-size: 0.8rem; font-weight: 600; color: #64748b;
+}
+.lib-review-edit:hover { color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); }
+.lib-review-edit:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Bớt bo góc so với Facebook: bong bóng và ô nhập 12px, cùng mức với các khung khác của thư viện. */
+.lib-cmt-bubble { border-radius: 12px; }
+.lib-pill { border-radius: 12px; }
+.lib-pill-send { border-radius: 8px; }
+
+/* Nút mở hộp "Xem tất cả đánh giá" và các nút lọc theo sao trong hộp. */
+.lib-all-ratings-btn { padding: 4px 0; border: 0; background: none; font-size: 0.875rem; font-weight: 600; color: var(--bs-primary); }
+.lib-all-ratings-btn:hover { text-decoration: underline; }
+.lib-all-ratings-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; border-radius: 4px; }
+.lib-rating-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-rating-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 0.8rem; font-weight: 600; color: #334155;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lib-rating-chip:hover:not(:disabled) { border-color: rgba(var(--bs-primary-rgb), 0.35); color: var(--bs-primary); }
+.lib-rating-chip.active { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.08); color: var(--bs-primary); }
+.lib-rating-chip:disabled { opacity: 0.45; }
+.lib-rating-chip-count { font-weight: 500; color: #64748b; }
+.lib-rating-chip.active .lib-rating-chip-count { color: inherit; }
+
+/* ---------- Đánh giá kiểu CH Play ---------- */
+.lib-review-item { padding: 16px 0; border-top: 1px solid #eef0f5; }
+.lib-review-list > .lib-review-item:first-child { border-top: 0; padding-top: 4px; }
+.lib-review-item.is-mine { margin: 0 -12px; padding: 14px 12px; border-top-color: transparent; border-radius: 12px; background: rgba(var(--bs-primary-rgb), 0.04); }
+.lib-review-item.is-mine + .lib-review-item { border-top-color: transparent; }
+.lib-review-name { font-weight: 600; color: #1e293b; text-decoration: none; }
+.lib-review-name:hover { text-decoration: underline; }
+.lib-review-meta { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 0.78rem; color: #64748b; }
+.lib-review-stars .lib-stars-readonly { font-size: 0.9rem; letter-spacing: 1px; }
+.lib-review-text { margin: 6px 0 0; line-height: 1.55; color: #1e293b; }
+.lib-review-helpful-count { margin-top: 10px; font-size: 0.78rem; color: #64748b; }
+.lib-review-vote { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: #64748b; }
+.lib-vote-btn {
+  padding: 3px 14px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff;
+  font-size: 0.78rem; font-weight: 600; color: #334155;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lib-vote-btn:hover { border-color: rgba(var(--bs-primary-rgb), 0.4); color: var(--bs-primary); }
+.lib-vote-btn.active { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), 0.1); color: var(--bs-primary); }
+.lib-vote-btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+
+/* Đánh giá gọn: "Bạn: ★★★★☆ Sửa" cùng dòng điểm trung bình; nhận xét trong khung riêng, ít khoảng trống hơn. */
+.lib-my-rating-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.lib-review-list .lib-review-item { padding: 12px 0; }
+.lib-review-list .lib-review-item:first-child { padding-top: 4px; }
+.lib-review-list .lib-review-item.is-mine { padding: 10px 12px; }
+.lib-review-list .lib-review-meta { margin-top: 4px; }
+.lib-review-list .lib-review-helpful-count { margin-top: 6px; }
+.lib-review-list .lib-review-vote { margin-top: 6px; }
+
+/* Hộp "Tất cả đánh giá": cao cố định, bộ lọc đứng yên, danh sách cuộn bên trong. */
+.lib-all-ratings-dialog .modal-content { max-height: calc(100vh - 3.5rem); }
+.lib-all-ratings-body { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+.lib-all-ratings-body .lib-rating-filter { flex-shrink: 0; padding: 12px 16px; border-bottom: 1px solid #eef0f5; }
+.lib-all-ratings-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; scrollbar-width: thin; }
+
+/* Nút lọc sao và nút Có/Không: không dùng kiểu viền màu + nền nhạt. Bình thường viền xám nền trắng; đang chọn thì tô đặc màu chính. */
+.lib-rating-chip:hover:not(:disabled):not(.active),
+.lib-vote-btn:hover:not(.active) { border-color: #cbd5e1; background: #f8fafc; color: #1e293b; }
+.lib-rating-chip.active,
+.lib-vote-btn.active { border-color: var(--bs-primary); background: var(--bs-primary); color: #fff; }
+.lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
+/* Danh sách cao cố định ~3 đánh giá: lọc ra ít hay nhiều hộp vẫn giữ nguyên cỡ; màn hình thấp thì co lại. */
+.lib-all-ratings-scroll { flex: 0 1 auto; height: 320px; }
+
+/* Bộ lọc thảo luận: ô chọn nhỏ ở góc phải tiêu đề. */
+.library-page .lib-cmt-sort.lib-filter-dd { width: 170px; flex-shrink: 0; }
+.library-page .lib-cmt-sort .lib-filter-dd-toggle { min-height: 36px; font-size: 0.8rem; }
+
+/* Hộp "Tất cả đánh giá": lề hai bên 20px thẳng với tiêu đề; nút lọc chia đều hết chiều ngang; mỗi đánh giá là một thẻ. */
+.lib-all-ratings-dialog .modal-header { padding: 14px 20px; }
+.lib-all-ratings-body .lib-rating-filter { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 8px; padding: 12px 20px; }
+.lib-all-ratings-body .lib-rating-chip { justify-content: center; padding-inline: 4px; white-space: nowrap; }
+.lib-all-ratings-body .lib-all-ratings-scroll { padding: 14px 20px; scrollbar-gutter: stable; padding-right: 12px; }
+.lib-all-ratings-body .lib-review-list { display: grid; gap: 10px; }
+.lib-all-ratings-body .lib-review-list .lib-review-item,
+.lib-all-ratings-body .lib-review-list .lib-review-item:first-child { margin: 0; padding: 12px 14px; border: 1px solid #e6e8ef; border-radius: 12px; background: #fff; }
+.lib-all-ratings-body .lib-all-ratings-scroll > p { text-align: center; padding-top: 24px; }
+@media (max-width: 420px) { .lib-all-ratings-body .lib-rating-filter { grid-template-columns: repeat(3, 1fr); } }
+
+/* Hộp xem trước: nút toàn màn hình nằm sát nút đóng. (Hộp portal vào body nên không nằm trong .library-page.) */
+.lib-preview-header { gap: 8px; }
+.lib-preview-header .btn-close { margin-left: 0; }
+.lib-preview-full {
+  place-items: center; width: 36px; height: 36px; flex-shrink: 0;
+  border: 0; border-radius: 10px; background: transparent; color: #475569;
+}
+.lib-preview-full:hover { background: #f1f5f9; color: #0f172a; }
+.lib-preview-full:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; }
+@media (max-width: 767.98px) { .lib-preview-header .btn-close { margin-left: auto; } }
+
+
+/* Hàng nút phụ kiểu phẳng: không viền, nền xám trung tính, rê chuột xám đậm hơn; chỉ chữ và icon mang màu. */
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn,
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { border: 0 !important; box-shadow: none !important; transform: none; background: #f1f5f9 !important; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #e2e8f0 !important; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #cbd5e1 !important; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+.library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:not(.lib-favorite):not(.btn-outline-danger) { color: #1e293b !important; }
+
+/* ---------- Giao diện tối ----------
+   Chỉ có tác dụng khi <html data-bs-theme="dark"> (PR #105); giao diện sáng không đổi.
+   Biến --us-* lấy theo chủ đề; chỉ ghi đè các màu viết cứng ở trên. */
+[data-bs-theme="dark"] .lib-cmt-bubble,
+[data-bs-theme="dark"] .lib-pill { background: #222632; }
+[data-bs-theme="dark"] .lib-pill:focus-within { background: var(--us-surface); }
+[data-bs-theme="dark"] .lib-cmt-name,
+[data-bs-theme="dark"] .lib-cmt-text,
+[data-bs-theme="dark"] .lib-pill-input,
+[data-bs-theme="dark"] .lib-review-name,
+[data-bs-theme="dark"] .lib-review-text { color: var(--us-text); }
+[data-bs-theme="dark"] .lib-cmt-meta,
+[data-bs-theme="dark"] .lib-cmt-action,
+[data-bs-theme="dark"] .lib-thread-toggle,
+[data-bs-theme="dark"] .lib-cmt-more,
+[data-bs-theme="dark"] .lib-review-meta,
+[data-bs-theme="dark"] .lib-review-helpful-count,
+[data-bs-theme="dark"] .lib-review-vote,
+[data-bs-theme="dark"] .lib-review-edit,
+[data-bs-theme="dark"] .lib-rating-chip-count { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-cmt-link,
+[data-bs-theme="dark"] .lib-review-edit:hover { color: var(--us-primary); }
+[data-bs-theme="dark"] .lib-cmt-more:hover,
+[data-bs-theme="dark"] .lib-cmt-more[aria-expanded="true"] { background: #2b303b; color: var(--us-text); }
+[data-bs-theme="dark"] .lib-pill-send:disabled { color: #5b6273; }
+[data-bs-theme="dark"] .lib-thread.has-children > .lib-cmt::after,
+[data-bs-theme="dark"] .lib-thread-child::before,
+[data-bs-theme="dark"] .lib-thread-child::after { border-color: #3a4050; }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item { color: var(--us-text); }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:hover,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:focus,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item:active { background: rgba(129, 140, 248, 0.16); color: var(--us-primary); }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger { color: #f87171 !important; }
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:hover,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:focus,
+[data-bs-theme="dark"] .lib-cmt-dropdown .dropdown-item.text-danger:active { background: #3a1620; color: #fca5a5 !important; }
+
+/* Đánh giá và hộp "Tất cả đánh giá" */
+[data-bs-theme="dark"] .lib-review-item,
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-rating-filter { border-color: var(--us-border); }
+[data-bs-theme="dark"] .lib-review-item.is-mine,
+[data-bs-theme="dark"] .lib-review-item.is-mine + .lib-review-item { border-top-color: transparent; }
+[data-bs-theme="dark"] .lib-review-item.is-mine { background: rgba(129, 140, 248, 0.1); }
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-review-list .lib-review-item,
+[data-bs-theme="dark"] .lib-all-ratings-body .lib-review-list .lib-review-item:first-child { border-color: var(--us-border); background: #1d212b; }
+[data-bs-theme="dark"] .lib-rating-chip,
+[data-bs-theme="dark"] .lib-vote-btn { border-color: var(--us-border); background: var(--us-surface); color: var(--us-text); }
+[data-bs-theme="dark"] .lib-rating-chip:hover:not(:disabled):not(.active),
+[data-bs-theme="dark"] .lib-vote-btn:hover:not(.active) { border-color: #4a5164; background: #222632; color: var(--us-text); }
+/* Đang chọn: tô đặc chàm đậm để chữ trắng đủ tương phản */
+[data-bs-theme="dark"] .lib-rating-chip.active,
+[data-bs-theme="dark"] .lib-vote-btn.active { border-color: #4f46e5; background: #4f46e5; color: #fff; }
+[data-bs-theme="dark"] .lib-rating-chip.active .lib-rating-chip-count { color: rgba(255, 255, 255, 0.85); }
+[data-bs-theme="dark"] .lib-preview-full { color: var(--us-text-muted); }
+[data-bs-theme="dark"] .lib-preview-full:hover { background: #2b303b; color: var(--us-text); }
+[data-bs-theme="dark"] .lib-notice-pill.lib-notice-error { border-color: #7f1d1d; background: #2a1215; color: #fca5a5; }
+
+/* Hàng nút phụ: cùng kiểu phẳng, đổi nền xám sang tông tối */
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn { background: #222632 !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:hover:not(:disabled) { background: #363d4e !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:active:not(:disabled) { background: #444c60 !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn.btn:not(.lib-favorite):not(.btn-outline-danger) { color: var(--us-text) !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:not(.lib-favorite-on) { color: var(--us-text); }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite-on.btn.btn,
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-favorite.btn.btn:hover:not(:disabled) { color: #f472b6; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.btn-outline-danger.btn.btn { color: #f87171; }
+
+/* Chia sẻ: rê chuột thì chữ và icon chuyển tím (màu chính). */
+.library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--bs-primary) !important; }
+[data-bs-theme="dark"] .library-page.lib-detail .lib-action-row .lib-action-sm.lib-share.btn.btn.btn:not(.lib-favorite):hover:not(:disabled) { color: var(--us-primary) !important; }
+
+/* Bộ lọc thảo luận: chữ trong danh sách bằng chữ ở ô chọn. */
+.library-page .lib-cmt-sort .lib-filter-dd-toggle,
+.library-page .lib-cmt-sort .lib-filter-dd-item { font-size: 0.8rem; }

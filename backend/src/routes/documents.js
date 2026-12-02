@@ -62,6 +62,13 @@ const editSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v || null)),
 }).refine((b) => Object.keys(b).length > 0, { message: 'Không có thông tin nào để sửa' });
 
+const voteParams = z.object({
+  id: z.uuid('Tài liệu không hợp lệ'),
+  userId: z.uuid('Đánh giá không hợp lệ'),
+});
+// true: hữu ích, false: không hữu ích, null: bỏ phiếu.
+const voteSchema = z.object({ helpful: z.boolean().nullable() });
+
 const ratingSchema = z.object({
   stars: z.number().int().min(1, 'Số sao từ 1 đến 5').max(5, 'Số sao từ 1 đến 5'),
   // Không gửi = giữ nhận xét cũ; null hoặc chuỗi rỗng = xóa nhận xét.
@@ -73,13 +80,26 @@ const commentSchema = z.object({
   content: z.string().trim().min(1, 'Nhập nội dung bình luận').max(1000, 'Bình luận tối đa 1000 ký tự'),
 });
 
+const newCommentSchema = commentSchema.extend({
+  parent_id: z.uuid('Bình luận không hợp lệ').optional(), // có giá trị: trả lời một bình luận
+});
+
+// Phân trang thảo luận theo bình luận gốc: `offset` = số bình luận gốc đã tải.
+const commentPageSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+  offset: z.coerce.number().int().min(0).max(1000).default(0),
+  // mine: chỉ những cuộc trò chuyện mà người đang xem có viết bình luận hoặc phản hồi.
+  sort: z.enum(['newest', 'oldest', 'replies', 'mine'], { message: 'Bộ lọc không hợp lệ' }).default('newest'),
+});
+
 const commentParams = z.object({
   id: z.uuid('Tài liệu không hợp lệ'),
   commentId: z.uuid('Bình luận không hợp lệ'),
 });
 
-const MAX_COMMENTS = 100;
+const MAX_COMMENTS = 1000; // đọc tối đa ngần này bình luận mới nhất của một tài liệu
 const MAX_REVIEWS = 20;
+const MAX_ALL_RATINGS = 500;
 
 // Lý do báo cáo vi phạm (FR-DOC-10); khớp ràng buộc `reports.reason` ở migration 0008.
 export const REPORT_REASONS = ['copyright', 'inappropriate', 'spam', 'other'];
@@ -135,14 +155,52 @@ async function loadUploader(sb, userId) {
 }
 
 /** Nhận xét kèm đánh giá, gắn tên và ảnh người viết. */
-async function loadReviews(sb, ratings) {
-  const withText = ratings.filter((x) => x.comment).slice(0, MAX_REVIEWS);
-  if (!withText.length) return [];
-  const authors = await loadSignedAuthors(sb, withText.map((x) => x.user_id));
-  return withText.map((x) => ({
-    user_id: x.user_id, stars: x.stars, comment: x.comment, author: authors.get(x.user_id) ?? null,
+async function loadReviews(sb, ratings, me) {
+  // Đánh giá của chính mình luôn có mặt (kể cả chỉ chấm sao) và đứng đầu; người khác chỉ hiện khi có nhận xét.
+  const at = (x) => x.updated_at ?? x.created_at ?? '';
+  const mine = ratings.filter((x) => x.user_id === me);
+  const others = ratings.filter((x) => x.user_id !== me && x.comment).sort((a, b) => at(b).localeCompare(at(a)));
+  const shown = [...mine, ...others].slice(0, MAX_REVIEWS);
+  if (!shown.length) return [];
+  const authors = await loadSignedAuthors(sb, shown.map((x) => x.user_id));
+  return shown.map((x) => ({
+    user_id: x.user_id, stars: x.stars, comment: x.comment ?? null,
+    created_at: x.created_at ?? null, updated_at: x.updated_at ?? null,
+    author: authors.get(x.user_id) ?? null,
   }));
 }
+
+/** Số lượt đánh giá theo từng mức sao: { 1: n, ..., 5: n }. */
+const ratingDistribution = (ratings) => {
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const x of ratings) dist[x.stars] += 1;
+  return dist;
+};
+
+/** Gắn số người thấy hữu ích và phiếu của người đang xem vào từng đánh giá. Lỗi (chưa có bảng) thì bỏ qua. */
+async function withVotes(sb, documentId, me, reviews) {
+  if (!reviews.length) return reviews;
+  const { data, error } = await sb.from('document_rating_votes').select('rater_id, voter_id, helpful')
+    .eq('document_id', documentId);
+  if (error) {
+    console.error('Đọc document_rating_votes thất bại:', error.message);
+    return reviews.map((r) => ({ ...r, helpful_count: 0, my_vote: null }));
+  }
+  return reviews.map((r) => {
+    const votes = data.filter((v) => v.rater_id === r.user_id);
+    return {
+      ...r,
+      helpful_count: votes.filter((v) => v.helpful).length,
+      my_vote: votes.find((v) => v.voter_id === me)?.helpful ?? null,
+    };
+  });
+}
+
+/** CSDL chưa có cột mới (chưa chạy migration): Postgres 42703 hoặc PostgREST PGRST204. */
+const missingColumn = (error) => ['42703', 'PGRST204'].includes(error?.code);
+
+/** CSDL chưa có bảng mới (chưa chạy migration): Postgres 42P01 hoặc PostgREST PGRST205. */
+const missingTable = (error) => ['42P01', 'PGRST205'].includes(error?.code);
 
 /** Tên tệp khi người dùng tải về: tiêu đề + phần mở rộng thật. */
 const downloadName = (doc) => `${doc.title.replace(/[\/:*?"<>|]/g, '_').slice(0, 150)}.${doc.file_type}`;
@@ -348,7 +406,10 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
         ...summarizeRatings(ratings),
         my_rating: ratings.find((x) => x.user_id === req.user.id)?.stars ?? null,
         my_comment: ratings.find((x) => x.user_id === req.user.id)?.comment ?? null,
-        reviews: await loadReviews(sb, ratings),
+        reviews: await withVotes(sb, doc.id, req.user.id, await loadReviews(sb, ratings, req.user.id)),
+        rating_dist: ratingDistribution(ratings),
+        // Lượt của người khác chỉ chấm sao (không nằm trong danh sách nhận xét), để giao diện ghi chú cho khớp số lượt.
+        stars_only_count: ratings.filter((x) => x.user_id !== req.user.id && !x.comment).length,
         is_favorite: Boolean(favorite),
         my_report_pending: Boolean(myReport),
       });
@@ -424,11 +485,75 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
       const { stars, comment } = req.body;
-      const row = { document_id: doc.id, user_id: req.user.id, stars };
-      if (comment !== undefined) row.comment = comment;
-      const { error } = await sb.from('document_ratings').upsert(row, { onConflict: 'document_id,user_id' });
+      const changes = { stars };
+      if (comment !== undefined) changes.comment = comment;
+      const { data: existing, error: exErr } = await sb.from('document_ratings').select('user_id')
+        .eq('document_id', doc.id).eq('user_id', req.user.id).maybeSingle();
+      if (exErr) throw exErr;
+      // Sửa đánh giá: ghi lại thời điểm sửa. CSDL chưa có cột updated_at (chưa chạy 0014) thì lưu không kèm thời gian.
+      const update = async () => {
+        const save = (row) => sb.from('document_ratings').update(row)
+          .eq('document_id', doc.id).eq('user_id', req.user.id).select().single();
+        const result = await save({ ...changes, updated_at: new Date().toISOString() });
+        return missingColumn(result.error) ? save(changes) : result;
+      };
+      let { error } = existing
+        ? await update()
+        : await sb.from('document_ratings').insert({ document_id: doc.id, user_id: req.user.id, ...changes }).select().single();
+      // Hai lần gửi đầu tiên cùng lúc (bấm đúp, hai tab): lần sau trùng khóa thì chuyển sang cập nhật.
+      if (!existing && error?.code === '23505') ({ error } = await update());
       if (error) throw error;
       res.json({ my_rating: stars });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Toàn bộ người đã đánh giá (kể cả chỉ chấm sao), mới nhất trước, cho hộp "Xem tất cả đánh giá".
+  r.get('/:id/ratings', validate({ params: idParam }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const doc = await loadDocument(sb, req.params.id);
+      const query = () => sb.from('document_ratings').select('*').eq('document_id', doc.id);
+      // Sắp xếp trước khi giới hạn để giữ các đánh giá mới nhất. CSDL chưa có created_at (chưa chạy 0014) thì lấy không sắp xếp.
+      let { data, error } = await query().order('created_at', { ascending: false }).limit(MAX_ALL_RATINGS);
+      if (missingColumn(error)) ({ data, error } = await query().limit(MAX_ALL_RATINGS));
+      if (error) throw error;
+      const at = (x) => x.updated_at ?? x.created_at ?? '';
+      const sorted = [...data].sort((a, b) => at(b).localeCompare(at(a)));
+      const authors = await loadSignedAuthors(sb, sorted.map((x) => x.user_id));
+      res.json({
+        items: await withVotes(sb, doc.id, req.user.id, sorted.map((x) => ({
+          user_id: x.user_id, stars: x.stars, comment: x.comment ?? null,
+          created_at: x.created_at ?? null, updated_at: x.updated_at ?? null,
+          author: authors.get(x.user_id) ?? null,
+        }))),
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Đánh dấu một đánh giá là hữu ích / không hữu ích; helpful: null để bỏ phiếu. Không tự chấm đánh giá của mình.
+  r.put('/:id/ratings/:userId/vote', validate({ params: voteParams, body: voteSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { id, userId } = req.params;
+      if (userId === req.user.id) throw badRequest('Không thể chấm đánh giá của chính bạn');
+      const { data: rating, error } = await sb.from('document_ratings').select('user_id')
+        .eq('document_id', id).eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      if (!rating) throw notFound('Không tìm thấy đánh giá');
+      const key = { document_id: id, rater_id: userId, voter_id: req.user.id };
+      const { helpful } = req.body;
+      const { error: vErr } = helpful === null
+        ? await sb.from('document_rating_votes').delete()
+          .eq('document_id', id).eq('rater_id', userId).eq('voter_id', req.user.id)
+        : await sb.from('document_rating_votes').upsert({ ...key, helpful }, { onConflict: 'document_id,rater_id,voter_id' });
+      // CSDL chưa có bảng phiếu (chưa chạy migration 0015): báo rõ thay vì "Lỗi máy chủ".
+      if (missingTable(vErr)) throw new HttpError(503, 'Tính năng đánh dấu hữu ích chưa sẵn sàng, vui lòng thử lại sau');
+      if (vErr) throw vErr;
+      res.json({ my_vote: helpful });
     } catch (e) {
       next(e);
     }
@@ -476,35 +601,97 @@ export function createDocumentsRouter({ db = supabaseAdmin, readHead = readHeadF
     }
   });
 
-  // Thảo luận dưới tài liệu: ai xem được tài liệu thì xem và gửi được. Trả các bình luận mới nhất, cũ → mới.
-  r.get('/:id/comments', validate({ params: idParam }), async (req, res, next) => {
+  // Thảo luận dưới tài liệu: ai xem được tài liệu thì xem và gửi được.
+  // Trả một đợt bình luận gốc theo bộ lọc, kèm toàn bộ phản hồi của chúng (cũ → mới).
+  r.get('/:id/comments', validate({ params: idParam, query: commentPageSchema }), async (req, res, next) => {
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
+      const limit = Number(req.query.limit ?? 5);
+      const offset = Number(req.query.offset ?? 0);
+      const sort = req.query.sort ?? 'newest';
       const { data, error, count } = await sb.from('document_comments')
-        .select('id, author_id, content, created_at', { count: 'exact' })
+        // select('*'): CSDL chưa có cột `parent_id` (chưa chạy migration 0013) vẫn đọc được bình luận.
+        .select('*', { count: 'exact' })
         .eq('document_id', doc.id).order('created_at', { ascending: false }).limit(MAX_COMMENTS);
       if (error) throw error;
-      const authors = await loadSignedAuthors(sb, data.map((c) => c.author_id));
+
+      const time = (c) => Date.parse(c.created_at);
+      const ids = new Set(data.map((c) => c.id));
+      const isRoot = (c) => !c.parent_id || !ids.has(c.parent_id);
+      const repliesByRoot = new Map();
+      for (const x of data) {
+        if (isRoot(x)) continue;
+        if (!repliesByRoot.has(x.parent_id)) repliesByRoot.set(x.parent_id, []);
+        repliesByRoot.get(x.parent_id).push(x);
+      }
+      const replyCount = (x) => repliesByRoot.get(x.id)?.length ?? 0;
+      const involved = (x) => x.author_id === req.user.id
+        || (repliesByRoot.get(x.id) ?? []).some((y) => y.author_id === req.user.id);
+      const newestFirst = (x, y) => time(y) - time(x);
+      const orders = {
+        newest: newestFirst,
+        mine: newestFirst,
+        oldest: (x, y) => time(x) - time(y),
+        replies: (x, y) => replyCount(y) - replyCount(x) || newestFirst(x, y),
+      };
+      const matched = data.filter((x) => isRoot(x) && (sort !== 'mine' || involved(x))).sort(orders[sort]);
+      const roots = matched.slice(offset, offset + limit);
+      const rootIds = new Set(roots.map((c) => c.id));
+      const replies = data.filter((c) => !isRoot(c) && rootIds.has(c.parent_id)).sort((x, y) => time(x) - time(y));
+      const page = [...roots, ...replies];
+
+      const authors = await loadSignedAuthors(sb, page.map((c) => c.author_id));
       res.json({
-        items: [...data].reverse().map((c) => ({ ...c, author: authors.get(c.author_id) ?? null })),
+        items: page.map((c) => ({ ...c, author: authors.get(c.author_id) ?? null })),
         total: count ?? data.length,
+        has_more: matched.length > offset + roots.length,
       });
     } catch (e) {
       next(e);
     }
   });
 
-  r.post('/:id/comments', validate({ params: idParam, body: commentSchema }), async (req, res, next) => {
+  r.post('/:id/comments', validate({ params: idParam, body: newCommentSchema }), async (req, res, next) => {
     try {
       const sb = db();
       const doc = await loadDocument(sb, req.params.id);
-      const { data, error } = await sb.from('document_comments')
-        .insert({ document_id: doc.id, author_id: req.user.id, content: req.body.content })
-        .select('id, author_id, content, created_at').single();
+      const row = { document_id: doc.id, author_id: req.user.id, content: req.body.content };
+      if (req.body.parent_id) {
+        const { data: parent, error: pErr } = await sb.from('document_comments').select('*')
+          .eq('id', req.body.parent_id).eq('document_id', doc.id).maybeSingle();
+        if (pErr) throw pErr;
+        if (!parent) throw notFound('Bình luận bạn trả lời không còn nữa');
+        // Chỉ một cấp: trả lời của một trả lời được gắn vào bình luận gốc.
+        row.parent_id = parent.parent_id ?? parent.id;
+      }
+      const { data, error } = await sb.from('document_comments').insert(row).select('*').single();
+      // CSDL chưa có cột parent_id (chưa chạy migration 0013): báo rõ thay vì "Lỗi máy chủ".
+      if (error && row.parent_id && ['42703', 'PGRST204'].includes(error.code)) {
+        throw new HttpError(503, 'Tính năng trả lời chưa sẵn sàng, hệ thống đang cập nhật. Bạn vẫn bình luận bình thường được.');
+      }
       if (error) throw error;
       const authors = await loadSignedAuthors(sb, [req.user.id]);
       res.status(201).json({ ...data, author: authors.get(req.user.id) ?? null });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Chỉ người viết sửa được bình luận của mình.
+  r.patch('/:id/comments/:commentId', validate({ params: commentParams, body: commentSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { id, commentId } = req.params;
+      const { data: comment, error } = await sb.from('document_comments').select('id, author_id')
+        .eq('id', commentId).eq('document_id', id).maybeSingle();
+      if (error) throw error;
+      if (!comment) throw notFound('Không tìm thấy bình luận');
+      if (comment.author_id !== req.user.id) throw forbidden('Chỉ người viết mới sửa được bình luận này');
+      const { data, error: upErr } = await sb.from('document_comments').update({ content: req.body.content })
+        .eq('id', comment.id).select('id, author_id, content, created_at').single();
+      if (upErr) throw upErr;
+      res.json(data);
     } catch (e) {
       next(e);
     }

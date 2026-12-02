@@ -34,6 +34,7 @@ function fakeSupabase() {
     reports: [],
     document_favorites: [],
     document_comments: [],
+    document_rating_votes: [],
     profiles: [{ id: USER, full_name: 'Người dùng thử' }, { id: OTHER, full_name: 'Nguyễn Văn B' }],
   };
   const objects = {}; // path → { size, contentType, head }
@@ -635,7 +636,7 @@ test('rating: lưu nhận xét; không gửi comment thì giữ, null thì xóa,
   await put({ stars: 4, comment: null });
   body = await detail(doc.id);
   assert.equal(body.my_comment, null);
-  assert.deepEqual(body.reviews, []);
+  assert.equal(body.reviews[0].comment, null); // vẫn hiện đánh giá của mình (chỉ chấm sao)
   assert.equal((await put({ stars: 4, comment: 'x'.repeat(501) })).status, 400);
 });
 
@@ -684,4 +685,196 @@ test('comments: chỉ người viết hoặc Admin xóa được; sai tài liệ
   assert.equal((await del(other.id)).status, 404);
   assert.equal((await del(doc.id)).status, 204);
   assert.equal(sb.tables.document_comments.length, 0);
+});
+
+test('comments: chỉ người viết sửa được; nội dung trống → 400; sai tài liệu → 404', async () => {
+  const doc = ownDoc();
+  const other = ownDoc();
+  const mine = { id: randomUUID(), document_id: doc.id, author_id: USER, content: 'cũ', created_at: '2026-11-01T00:00:00Z' };
+  const theirs = { ...mine, id: randomUUID(), author_id: OTHER };
+  sb.tables.document_comments.push(mine, theirs);
+  const patch = (docId, id, content) => send('PATCH', `/${docId}/comments/${id}`, { content });
+  const res = await patch(doc.id, mine.id, '  mới  ');
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).content, 'mới');
+  assert.equal((await patch(doc.id, mine.id, '   ')).status, 400);
+  assert.equal((await patch(other.id, mine.id, 'a')).status, 404);
+  role = 'admin';
+  assert.equal((await patch(doc.id, theirs.id, 'a')).status, 403);
+});
+
+test('comments: trả lời gắn vào bình luận gốc (một cấp); bình luận của tài liệu khác → 404', async () => {
+  const doc = ownDoc();
+  const other = ownDoc();
+  const say = async (docId, body) => {
+    const res = await send('POST', `/${docId}/comments`, body);
+    return { status: res.status, body: await res.json() };
+  };
+  const root = (await say(doc.id, { content: 'gốc' })).body;
+  const reply = await say(doc.id, { content: 'trả lời', parent_id: root.id });
+  assert.equal(reply.status, 201);
+  assert.equal(reply.body.parent_id, root.id);
+  assert.equal((await say(doc.id, { content: 'tiếp', parent_id: reply.body.id })).body.parent_id, root.id);
+  assert.equal((await say(other.id, { content: 'lạc', parent_id: root.id })).status, 404);
+  assert.equal((await say(doc.id, { content: 'a', parent_id: 'sai' })).status, 400);
+});
+
+test('comments: CSDL chưa có cột parent_id → 503 kèm lời nhắn rõ ràng', async () => {
+  const doc = ownDoc();
+  const root = { id: randomUUID(), document_id: doc.id, author_id: OTHER, content: 'gốc', created_at: '2026-11-01T00:00:00Z' };
+  sb.tables.document_comments.push(root);
+  const from = sb.from;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t !== 'document_comments') return q;
+    const insert = q.insert;
+    q.insert = (r) => { insert(r); q.single = async () => ({ data: null, error: { code: 'PGRST204', message: 'no parent_id' } }); return q; };
+    return q;
+  };
+  const res = await send('POST', `/${doc.id}/comments`, { content: 'trả lời', parent_id: root.id });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /trả lời chưa sẵn sàng/);
+});
+
+test('rating: chi tiết có phân bố sao; đánh giá của mình (kể cả chỉ chấm sao) đứng đầu; sửa thì có updated_at', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 2, comment: 'tạm', created_at: '2026-11-01T00:00:00Z' });
+  const put = (body) => send('PUT', `/${doc.id}/rating`, body);
+  assert.equal((await put({ stars: 5 })).status, 200);
+  let body = await detail(doc.id);
+  assert.deepEqual(body.rating_dist, { 1: 0, 2: 1, 3: 0, 4: 0, 5: 1 });
+  assert.deepEqual(body.reviews.map((r) => r.user_id), [USER, OTHER]);
+  assert.equal(body.reviews[0].comment, null);
+  assert.equal(body.reviews[0].updated_at, null);
+  await put({ stars: 4, comment: 'ổn' });
+  body = await detail(doc.id);
+  assert.ok(body.reviews[0].updated_at);
+  assert.equal(body.reviews[0].comment, 'ổn');
+  assert.equal(sb.tables.document_ratings.length, 2);
+});
+
+test('detail: đếm lượt người khác chỉ chấm sao, không tính của mình', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push(
+    { document_id: doc.id, user_id: OTHER, stars: 4 },
+    { document_id: doc.id, user_id: randomUUID(), stars: 3, comment: 'ok' },
+    { document_id: doc.id, user_id: USER, stars: 5 },
+  );
+  assert.equal((await detail(doc.id)).stars_only_count, 1);
+});
+
+test('ratings: trả đủ người đã đánh giá, kể cả chỉ chấm sao, kèm tên', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push(
+    { document_id: doc.id, user_id: OTHER, stars: 4 },
+    { document_id: doc.id, user_id: USER, stars: 2, comment: 'tạm' },
+  );
+  const body = await (await fetch(`${base}/${doc.id}/ratings`)).json();
+  assert.equal(body.items.length, 2);
+  assert.deepEqual(body.items.map((x) => x.author?.full_name).sort(), ['Người dùng thử', 'Nguyễn Văn B'].sort());
+  assert.equal(body.items.find((x) => x.user_id === OTHER).comment, null);
+  assert.equal((await fetch(`${base}/${randomUUID()}/ratings`)).status, 404);
+});
+
+test('vote: chấm hữu ích, đổi ý, bỏ phiếu; không tự chấm; đánh giá không có → 404', async () => {
+  const doc = ownDoc({ uploader_id: OTHER });
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 4, comment: 'hay' });
+  const vote = (userId, helpful) => send('PUT', `/${doc.id}/ratings/${userId}/vote`, { helpful });
+  const review = async () => (await detail(doc.id)).reviews.find((r) => r.user_id === OTHER);
+
+  assert.equal((await vote(OTHER, true)).status, 200);
+  assert.deepEqual([(await review()).helpful_count, (await review()).my_vote], [1, true]);
+  await vote(OTHER, false);
+  assert.deepEqual([(await review()).helpful_count, (await review()).my_vote], [0, false]);
+  assert.equal(sb.tables.document_rating_votes.length, 1);
+  await vote(OTHER, null);
+  assert.equal(sb.tables.document_rating_votes.length, 0);
+
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: USER, stars: 5 });
+  assert.equal((await vote(USER, true)).status, 400);
+  assert.equal((await vote(randomUUID(), true)).status, 404);
+  assert.equal((await send('PUT', `/${doc.id}/ratings/${OTHER}/vote`, { helpful: 'có' })).status, 400);
+});
+
+test('rating: hai lần gửi đầu cùng lúc (trùng khóa) thì cập nhật thay vì lỗi 500', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: USER, stars: 2 });
+  const from = sb.from;
+  let first = true;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t !== 'document_ratings') return q;
+    // Lần đọc đầu chưa thấy đánh giá, nhưng lúc chèn thì đã có.
+    if (first) { first = false; q.maybeSingle = async () => ({ data: null, error: null }); return q; }
+    const insert = q.insert;
+    q.insert = (r) => { insert(r); q.single = async () => ({ data: null, error: { code: '23505', message: 'duplicate key' } }); return q; };
+    return q;
+  };
+  assert.equal((await send('PUT', `/${doc.id}/rating`, { stars: 5 })).status, 200);
+  assert.equal(sb.tables.document_ratings.length, 1);
+  assert.equal(sb.tables.document_ratings[0].stars, 5);
+});
+
+test('vote: CSDL chưa có bảng phiếu → 503 kèm lời nhắn rõ ràng', async () => {
+  const doc = ownDoc();
+  sb.tables.document_ratings.push({ document_id: doc.id, user_id: OTHER, stars: 4 });
+  const from = sb.from;
+  sb.from = (t) => {
+    const q = from(t);
+    if (t === 'document_rating_votes') q.then = (ok, fail) => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'no table' } }).then(ok, fail);
+    return q;
+  };
+  const res = await send('PUT', `/${doc.id}/ratings/${OTHER}/vote`, { helpful: true });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /hữu ích chưa sẵn sàng/);
+});
+
+test('comments: tải theo đợt bình luận gốc mới nhất, phản hồi đi kèm, before lấy đợt cũ hơn', async () => {
+  const doc = ownDoc();
+  const add = (n, extra = {}) => {
+    const c = { id: randomUUID(), document_id: doc.id, author_id: OTHER, content: `c${n}`,
+      created_at: `2026-11-01T00:00:${String(n).padStart(2, '0')}+00:00`, ...extra };
+    sb.tables.document_comments.push(c);
+    return c;
+  };
+  const roots = [1, 2, 3, 4, 5, 6, 7].map((n) => add(n));
+  add(9, { parent_id: roots[6].id });
+  add(8, { parent_id: roots[6].id });
+  add(10, { parent_id: roots[0].id });
+  const page = async (qs = '') => (await fetch(`${base}/${doc.id}/comments${qs}`)).json();
+
+  const first = await page();
+  assert.deepEqual(first.items.map((c) => c.content), ['c7', 'c6', 'c5', 'c4', 'c3', 'c8', 'c9']);
+  assert.equal(first.total, 10);
+  assert.equal(first.has_more, true);
+
+  const next = await page('?limit=10&offset=5');
+  assert.deepEqual(next.items.map((c) => c.content), ['c2', 'c1', 'c10']);
+  assert.equal(next.has_more, false);
+  assert.equal((await fetch(`${base}/${doc.id}/comments?offset=-1`)).status, 400);
+  assert.equal((await fetch(`${base}/${doc.id}/comments?limit=999`)).status, 400);
+});
+
+test('comments: bộ lọc cũ nhất, nhiều phản hồi nhất, của tôi', async () => {
+  const doc = ownDoc();
+  const add = (n, extra = {}) => {
+    const c = { id: randomUUID(), document_id: doc.id, author_id: OTHER, content: `c${n}`,
+      created_at: `2026-11-01T00:00:${String(n).padStart(2, '0')}+00:00`, ...extra };
+    sb.tables.document_comments.push(c);
+    return c;
+  };
+  const a = add(1);
+  const b = add(2);
+  add(3, { author_id: USER });
+  add(4, { parent_id: a.id });
+  add(5, { parent_id: a.id });
+  add(6, { parent_id: b.id, author_id: USER });
+  const roots = async (sort) => (await (await fetch(`${base}/${doc.id}/comments?sort=${sort}`)).json())
+    .items.filter((c) => !c.parent_id).map((c) => c.content);
+
+  assert.deepEqual(await roots('oldest'), ['c1', 'c2', 'c3']);
+  assert.deepEqual(await roots('replies'), ['c1', 'c2', 'c3']);
+  assert.deepEqual(await roots('newest'), ['c3', 'c2', 'c1']);
+  assert.deepEqual(await roots('mine'), ['c3', 'c2']);
+  assert.equal((await fetch(`${base}/${doc.id}/comments?sort=sai`)).status, 400);
 });

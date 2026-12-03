@@ -4,6 +4,8 @@ import { Button, Container, Dropdown, Nav, Navbar, OverlayTrigger, Tooltip } fro
 import Avatar from './Avatar.jsx';
 import BrandText from './BrandText.jsx';
 import Icon from './Icon.jsx';
+import PomodoroMini from './PomodoroMini.jsx';
+import PomodoroPip from './PomodoroPip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const mainLinks = [
@@ -198,6 +200,9 @@ export default function Layout() {
       >
         <Icon name="arrowUp" size={22} />
       </button>
+
+      {user && <PomodoroMini />}
+      {user && <PomodoroPip />}
 
       <footer className="app-footer border-top">
         <Container className="py-4">

@@ -237,8 +237,7 @@ export default function Library() {
     <Container className="py-4 library-page lib-browse">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 ps-3">
         <div>
-          <h1 className="lib-page-title mb-1">Thư viện tài liệu</h1>
-          <p className="small text-muted mb-0">Kho chia sẻ slide, giáo trình, đề thi và tài liệu tham khảo dành cho sinh viên</p>
+          <h1 className="lib-page-title mb-0">Thư viện tài liệu</h1>
         </div>
         <Button as={Link} to={group ? `/library/new?group=${group}` : '/library/new'} className="rounded-pill px-3 d-inline-flex align-items-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">

@@ -9,8 +9,8 @@ import EmptyState from '../components/EmptyState.jsx';
 import FollowButton, { MutualBadge } from '../components/FollowButton.jsx';
 import Icon from '../components/Icon.jsx';
 import ProfilePosts from '../components/ProfilePosts.jsx';
-import StudyBadge from '../components/StudyBadge.jsx';
-import { badgeCache } from '../hooks/useUserBadge.js';
+import { StudyBadgeGroup } from '../components/StudyBadge.jsx';
+import { badgeCache } from '../hooks/useUserBadges.js';
 import { api } from '../lib/api.js';
 import '../styles/profile.css';
 
@@ -116,7 +116,7 @@ export default function Profile() {
     Promise.all([api(`/profiles/${id}`), api(`/follows/${id}/status`)])
       .then(([p, st]) => {
         if (!alive) return;
-        badgeCache.prime(p.id, p.badge); // bài đăng của người này ở cùng phiên khỏi phải hỏi lại
+        badgeCache.prime(p.id, p.badges); // bài đăng của người này ở cùng phiên khỏi phải hỏi lại
         setProfile({
           ...p,
           is_following: Boolean(st?.is_following),
@@ -187,7 +187,7 @@ export default function Profile() {
                     </div>
                   </div>
                   <h1 id="profile-name" className="profile-name">
-                    {profile.full_name} <StudyBadge badge={profile.badge} />
+                    {profile.full_name} <StudyBadgeGroup badges={profile.badges} />
                   </h1>
                   {chips(profile).length > 0 && (
                     <ul className="profile-chips">
@@ -195,11 +195,6 @@ export default function Profile() {
                     </ul>
                   )}
                   <EduMark />
-                  {profile.badges?.length > 0 && (
-                    <ul className="list-unstyled d-flex flex-wrap gap-2 my-2" aria-label="Huy hiệu học tập">
-                      {profile.badges.map((b) => <li key={b.key}><StudyBadge badge={b} showLabel /></li>)}
-                    </ul>
-                  )}
                   <p className="profile-stats">
                     <Link to={`/u/${profile.id}/followers`} state={{ ownerProfile: profile }} className="profile-stat-link">
                       <strong>{num(profile.followers_count)}</strong> người theo dõi

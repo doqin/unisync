@@ -1,7 +1,7 @@
 // Kiểm thử huy hiệu cột mốc học tập: tính từ phiên gần đây, mất khi đứt streak (không lưu CSDL).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BADGES, earnedKeys, featuredBadge, publicBadge, loadFeaturedBadges, loadEarnedBadges } from '../src/lib/badges.js';
+import { BADGES, earnedKeys, featuredBadges, publicBadge, loadFeaturedBadges } from '../src/lib/badges.js';
 
 const MIN = 60_000;
 const vn = (s) => Date.parse(`${s}+07:00`);
@@ -42,12 +42,12 @@ test('streak giữ nguyên khi hôm nay chưa học (còn đến hết hôm nay)
   assert.deepEqual(earnedKeys(missedADay, NOW), []);
 });
 
-test('huy hiệu hiển thị: bậc cao nhất; bằng bậc thì theo danh mục; rỗng/khóa lạ → null', () => {
-  assert.equal(featuredBadge([]), null);
-  assert.deepEqual(featuredBadge(['focus_60', 'streak_7']), publicBadge('streak_7'));
-  assert.deepEqual(featuredBadge(['focus_600', 'streak_7']), publicBadge('focus_600'));
-  assert.deepEqual(featuredBadge(['focus_60', 'streak_3']), publicBadge('focus_60'));
-  assert.equal(featuredBadge(['xyz']), null);
+test('huy hiệu hiển thị: bậc cao nhất của MỖI chuỗi (tập trung rồi streak), ẩn các bậc thấp hơn', () => {
+  assert.deepEqual(featuredBadges([]), []);
+  assert.deepEqual(featuredBadges(['focus_60', 'focus_600', 'streak_3']).map((b) => b.key), ['focus_600', 'streak_3']);
+  assert.deepEqual(featuredBadges(['streak_3', 'streak_7', 'focus_60']).map((b) => b.key), ['focus_60', 'streak_7']);
+  assert.deepEqual(featuredBadges(['streak_7']).map((b) => b.key), ['streak_7']);
+  assert.deepEqual(featuredBadges(['xyz']), []); // khóa lạ bị bỏ qua
   assert.deepEqual(publicBadge('focus_60'), {
     key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
   });
@@ -74,17 +74,17 @@ const fakeDb = (rows, calls = []) => ({
 });
 const row = (user_id, end, minutes, i = 0) => ({ user_id, id: `${user_id}-${i}`, ...done(end, minutes) });
 
-test('loadFeaturedBadges: một truy vấn cho nhiều người; người không có phiên → null', async () => {
+test('loadFeaturedBadges: một truy vấn cho nhiều người; người không có phiên → mảng rỗng', async () => {
   const rows = [
     row('u1', '2026-12-18T08:00:00', 1, 1), row('u1', '2026-12-19T08:00:00', 1, 2), row('u1', '2026-12-20T08:00:00', 1, 3),
     row('u2', '2026-12-20T08:00:00', 60),
     row('u9', '2026-01-01T08:00:00', 600), // quá 101 ngày: không đọc
   ];
   const map = await loadFeaturedBadges(fakeDb(rows), ['u1', 'u2', 'u3', 'u9'], NOW);
-  assert.deepEqual(map.get('u1'), publicBadge('streak_3'));
-  assert.deepEqual(map.get('u2'), publicBadge('focus_60'));
-  assert.equal(map.get('u3') ?? null, null);
-  assert.equal(map.get('u9') ?? null, null);
+  assert.deepEqual(map.get('u1'), [publicBadge('streak_3')]);
+  assert.deepEqual(map.get('u2'), [publicBadge('focus_60')]);
+  assert.deepEqual(map.get('u3'), []);
+  assert.deepEqual(map.get('u9'), []);
   assert.equal((await loadFeaturedBadges(fakeDb([]), [], NOW)).size, 0);
 });
 
@@ -96,10 +96,11 @@ test('loadFeaturedBadges: đọc hết các trang (>1000 dòng)', async () => {
   }));
   const map = await loadFeaturedBadges(fakeDb(rows, calls), ['u1'], NOW);
   assert.equal(calls.length, 2);
-  assert.deepEqual(map.get('u1'), publicBadge('focus_1500'));
+  assert.deepEqual(map.get('u1'), [publicBadge('focus_1500')]);
 });
 
-test('loadEarnedBadges: mọi huy hiệu đang giữ, thứ tự danh mục', async () => {
+test('loadFeaturedBadges: có cả hai chuỗi thì trả cả hai, mỗi chuỗi một huy hiệu cao nhất', async () => {
   const rows = [row('u1', '2026-12-18T08:00:00', 60, 1), row('u1', '2026-12-19T08:00:00', 60, 2), row('u1', '2026-12-20T08:00:00', 60, 3)];
-  assert.deepEqual((await loadEarnedBadges(fakeDb(rows), 'u1', NOW)).map((b) => b.key), ['focus_60', 'streak_3']);
+  const map = await loadFeaturedBadges(fakeDb(rows), ['u1'], NOW);
+  assert.deepEqual(map.get('u1').map((b) => b.key), ['focus_60', 'streak_3']);
 });

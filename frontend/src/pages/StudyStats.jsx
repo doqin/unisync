@@ -8,6 +8,7 @@ import StudyBadge from '../components/StudyBadge.jsx';
 import StudyChart from '../components/StudyChart.jsx';
 import StudyStreakCard from '../components/StudyStreakCard.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
+import StudyTabs from '../components/StudyTabs.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
 import { api } from '../lib/api.js';
 import { weekComparison } from '../lib/studyStats.js';
@@ -85,10 +86,8 @@ export default function StudyStats() {
 
   return (
     <Container className="study-stats py-4">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h1 className="h3 mb-0">Thống kê học tập</h1>
-        <Button as={Link} to="/study" variant="outline-primary">Về đồng hồ</Button>
-      </div>
+      <h1 className="visually-hidden">Thống kê học tập</h1>
+      <StudyTabs />
       <StudySyncAlert />
       <AsyncState loading={!stats && !error} error={error} empty={empty}
         onRetry={() => setReloadKey((k) => k + 1)} errorTitle="Không tải được thống kê"

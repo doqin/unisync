@@ -9,7 +9,8 @@ const NO_SOUND = 'Trình duyệt này không phát được âm báo.';
 const NO_NOTIFY = 'Trình duyệt này không hỗ trợ thông báo. Bạn vẫn dùng được âm báo.';
 const DENIED = 'Thông báo đang bị chặn. Hãy cho phép thông báo của trang này trong cài đặt trình duyệt rồi bật lại.';
 
-export default function StudyAlertSettings() {
+/** @param {{ className?: string }} props */
+export default function StudyAlertSettings({ className = '' }) {
   const [prefs, setPrefs] = useState(getAlertPrefs);
   const [permission, setPermission] = useState(notifyPermission);
   const [asking, setAsking] = useState(false);
@@ -55,7 +56,7 @@ export default function StudyAlertSettings() {
   const supported = permission !== 'unsupported';
 
   return (
-    <Card body className="study-alerts">
+    <Card body className={`study-alerts ${className}`.trim()}>
       <h2 className="h5 mb-3">Báo khi hết phiên</h2>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <Form.Check type="switch" id="alert-sound" label="Âm báo" checked={prefs.sound} onChange={toggleSound} />

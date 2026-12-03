@@ -3,7 +3,7 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATCH_UP_MS, DEFAULT_SETTINGS, advance, applySettings, createTimer, formatClock, getRemaining, normalizeSettings,
-  parseTimer, pause, reset, skipBreak, start,
+  parseTimer, pause, reset, selectPhase, skipBreak, start,
 } from '../src/lib/pomodoro.js';
 import { createPomodoroStore } from '../src/lib/pomodoroStore.js';
 
@@ -160,4 +160,20 @@ test('nơi lưu: localStorage bị chặn hoặc đầy thì đồng hồ vẫn 
     s.update(advance);
     assert.equal(s.getSnapshot().status, 'running');
   }
+});
+
+test('tự chọn loại phiên: chỉ khi chưa chạy, giữ số phiên tập trung đã xong', () => {
+  const picked = selectPhase(createTimer(), 'short_break', T0);
+  assert.deepEqual([picked.phase, picked.status, picked.remainingMs, picked.focusDone], ['short_break', 'idle', 5 * MIN, 0]);
+  assert.equal(selectPhase(picked, 'nope', T0), picked);
+
+  const running = start(createTimer(), T0);
+  assert.equal(selectPhase(running, 'long_break', T0 + MIN), running);
+  const paused = pause(running, T0 + MIN);
+  assert.equal(selectPhase(paused, 'long_break', T0 + 2 * MIN), paused);
+
+  // Hết nghỉ dài tự chọn: về tập trung, bắt đầu chu kỳ mới.
+  const long = start(selectPhase(createTimer(), 'long_break', T0), T0);
+  const after = advance(long, T0 + 15 * MIN);
+  assert.deepEqual([after.phase, after.focusDone, after.pending.length], ['focus', 0, 0]);
 });

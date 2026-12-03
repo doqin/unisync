@@ -197,7 +197,7 @@ export default function Groups() {
       : 'Danh sách nhóm sẽ hiển thị tại đây.';
 
   return (
-    <Container className="py-4">
+    <Container className="page-wide py-4">
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
         <div>
           <h1 className="h4 mb-1 d-flex align-items-center gap-2">

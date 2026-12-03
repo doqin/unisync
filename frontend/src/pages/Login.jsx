@@ -32,7 +32,7 @@ export default function Login() {
   }
 
   return (
-    <Container className="py-5" style={{ maxWidth: 440 }}>
+    <Container className="page-form py-5">
       <BackButton className="mb-2" />
       <Card body>
         <h1 className="h4 mb-3">Đăng nhập</h1>

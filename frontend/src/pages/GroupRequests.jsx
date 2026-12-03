@@ -130,7 +130,7 @@ export default function GroupRequests() {
   };
 
   return (
-    <Container className="py-4" style={{ maxWidth: 820 }}>
+    <Container className="page-narrow py-4">
       <div className="mb-3">
         <BackButton fallback={`/groups/${id}`}>Quay lại nhóm</BackButton>
       </div>

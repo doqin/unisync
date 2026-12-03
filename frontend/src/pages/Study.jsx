@@ -34,7 +34,7 @@ export default function Study() {
   const closeSettings = () => { setShowSettings(false); setPrefsVersion((v) => v + 1); };
 
   return (
-    <Container className="study-page py-4">
+    <Container className="page-wide study-page py-4">
       <h1 className="visually-hidden">Góc học tập</h1>
       <StudyTabs />
       <StudySyncAlert />

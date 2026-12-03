@@ -22,7 +22,7 @@ export default function Settings() {
   useEffect(load, [load]);
 
   return (
-    <Container className="py-4" style={{ maxWidth: 720 }}>
+    <Container className="page-narrow py-4">
       <h1 className="h3 mb-4">Cài đặt</h1>
       <AsyncState loading={!profile && !error} error={error} onRetry={load} errorTitle="Không tải được hồ sơ">
         {profile && <ProfileSettings profile={profile} onChange={(p) => { setProfile(p); syncNavbarProfile(p); }} />}

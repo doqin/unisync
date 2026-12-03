@@ -66,7 +66,7 @@ export default function Landing() {
   return (
     <div className="landing-page">
       <section className="landing-hero" aria-labelledby="landing-title">
-        <Container className="py-5">
+        <Container className="page-wide py-5">
           <Row className="align-items-center gy-5">
             <Col lg={6}>
               <h1 id="landing-title" className="landing-hero-title mb-4" {...fadeUp()}>
@@ -94,7 +94,7 @@ export default function Landing() {
       </section>
 
       <section className="py-5 overflow-hidden" aria-labelledby="features-title">
-        <Container>
+        <Container className="page-wide">
           <Row className="align-items-center gy-5">
             <Col lg={6}>
               <h2 id="features-title" className="landing-section-title mb-4" {...fadeUp()}>
@@ -122,7 +122,7 @@ export default function Landing() {
       </section>
 
       <section className="py-5 landing-steps" aria-labelledby="steps-title">
-        <Container>
+        <Container className="page-wide">
           <div className="text-center mb-5">
             <h2 id="steps-title" className="landing-section-title mb-4" {...fadeUp()}>
               <span className="text-primary">Bắt đầu</span><br />
@@ -145,7 +145,7 @@ export default function Landing() {
       </section>
 
       <section className="py-5" aria-labelledby="cta-title">
-        <Container>
+        <Container className="page-wide">
           <div className="landing-cta text-center rounded-4 px-3 py-5" {...fadeUp()}>
             <h2 id="cta-title" className="landing-section-title text-white mb-4">
               <span className="landing-cta-kicker">Sẵn sàng</span><br />

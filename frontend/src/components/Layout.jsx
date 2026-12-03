@@ -144,7 +144,7 @@ export default function Layout() {
       <header className={`sticky-top app-header${scrolled ? ' is-scrolled' : ''}${pathname === '/' ? ' is-landing' : ''}`}
         style={headerHeight ? { height: headerHeight } : undefined}>
         <Navbar ref={navRef} className="app-navbar border-bottom">
-          <Container>
+          <Container className="page-wide">
             <Navbar.Brand as={Link} to={user ? '/home' : '/'} className="app-brand">
               <img src="/logo.svg" alt="" width="32" height="32" className="app-brand-logo" />
               <BrandText />
@@ -205,7 +205,7 @@ export default function Layout() {
       {user && <PomodoroPip />}
 
       <footer className="app-footer border-top">
-        <Container className="py-4">
+        <Container className="page-wide py-4">
           <div className="row gy-3">
             <div className="col-12 col-md-5">
               <p className="mb-1 fs-5"><BrandText /></p>

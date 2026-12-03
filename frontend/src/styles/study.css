@@ -12,10 +12,9 @@
 .study-page .min-w-0, .study-streak-mini .min-w-0 { min-width: 0; }
 
 .study-tabs {
-  display: flex; gap: 0.5rem 1.75rem; max-width: 52rem; margin: 0 auto 1.5rem;
+  display: flex; gap: 0.5rem 1.75rem; margin: 0 0 1.5rem;
   border-bottom: 1px solid var(--us-border); overflow-x: auto; scrollbar-width: none;
 }
-.study-stats .study-tabs { max-width: none; }
 .study-tab {
   display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 0.25rem; margin-bottom: -1px;
   color: var(--us-text-muted); font-weight: 600; text-decoration: none; white-space: nowrap;

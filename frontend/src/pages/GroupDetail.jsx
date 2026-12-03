@@ -537,7 +537,7 @@ export default function GroupDetail() {
     (group?.manager_count ?? 0) <= 1;
 
   return (
-    <Container className="py-4">
+    <Container className="page-wide py-4">
       <div className="mb-3">
         <BackButton fallback="/groups">Danh sách nhóm</BackButton>
       </div>

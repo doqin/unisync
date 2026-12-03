@@ -1,7 +1,7 @@
 // Huy hiệu của một người theo id: tự lấy từ cache (gộp nhiều người thành một lần gọi). Chưa có thì không hiện gì.
-import StudyBadge from './StudyBadge.jsx';
-import { useUserBadge } from '../hooks/useUserBadge.js';
+import { StudyBadgeGroup } from './StudyBadge.jsx';
+import { useUserBadges } from '../hooks/useUserBadges.js';
 
-export default function UserBadge({ userId, ...props }) {
-  return <StudyBadge badge={useUserBadge(userId)} {...props} />;
+export default function UserBadge({ userId, className }) {
+  return <StudyBadgeGroup badges={useUserBadges(userId)} className={className} />;
 }

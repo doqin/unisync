@@ -26,3 +26,13 @@ export default function StudyBadge({ badge, showLabel = false, locked = false, s
     </OverlayTrigger>
   );
 }
+
+/** Các huy hiệu cạnh tên: tối đa một cái mỗi chuỗi (tập trung, streak). Rỗng/chưa có thì không vẽ gì. */
+export function StudyBadgeGroup({ badges, className = '', size }) {
+  if (!badges?.length) return null;
+  return (
+    <span className={`study-badge-group ${className}`.trim()}>
+      {badges.map((b) => <StudyBadge key={b.key} badge={b} size={size} />)}
+    </span>
+  );
+}

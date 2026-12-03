@@ -46,14 +46,14 @@ const get = async (qs) => {
   return { status: res.status, body: await res.json() };
 };
 
-test('badges: trả huy hiệu cao nhất của từng người; người không có phiên → null; một truy vấn cho cả lô', async () => {
+test('badges: trả mảng huy hiệu cao nhất mỗi chuỗi của từng người; người không có phiên → []; một truy vấn cho cả lô', async () => {
   queries = 0;
   const { status, body } = await get(`?ids=${A},${B},${C}`);
   assert.equal(status, 200);
   assert.deepEqual(Object.keys(body.badges).sort(), [A, B, C].sort());
-  assert.equal(body.badges[A].key, 'focus_60');
-  assert.equal(body.badges[B], null);
-  assert.equal(body.badges[C], null);
+  assert.deepEqual(body.badges[A].map((b) => b.key), ['focus_60']);
+  assert.deepEqual(body.badges[B], []);
+  assert.deepEqual(body.badges[C], []);
   assert.equal(queries, 1);
 });
 

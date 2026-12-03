@@ -157,18 +157,14 @@ test('hồ sơ: không tồn tại → 404, id sai dạng → 400', async () => 
   assert.equal((await get('/khong-phai-uuid')).status, 400);
 });
 
-test('hồ sơ: huy hiệu học tập đang giữ; không có phiên gần đây thì badge null và badges rỗng', async () => {
+test('hồ sơ: huy hiệu cao nhất mỗi chuỗi; không có phiên gần đây thì mảng rỗng', async () => {
   tables.study_sessions.push({
     id: randomUUID(), user_id: AUTHOR, started_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), duration_minutes: 60,
   });
   const { body } = await get(`/${AUTHOR}`);
-  assert.deepEqual(body.badge, {
-    key: 'focus_60', track: 'focus', tier: 1, label: 'Khởi động', description: 'Tập trung 1 giờ trong 30 ngày gần nhất',
-  });
   assert.deepEqual(body.badges.map((b) => b.key), ['focus_60']);
-  const lone = (await get(`/${LONER}`)).body;
-  assert.equal(lone.badge, null);
-  assert.deepEqual(lone.badges, []);
+  assert.equal(body.badge, undefined);
+  assert.deepEqual((await get(`/${LONER}`)).body.badges, []);
 });
 
 // ───── GET /:id/posts ─────

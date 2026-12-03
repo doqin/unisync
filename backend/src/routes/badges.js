@@ -23,12 +23,12 @@ const query = z.object({
 export function createBadgesRouter({ db = supabaseAdmin, now = Date.now } = {}) {
   const r = Router();
 
-  // GET /api/badges?ids=<uuid>,<uuid> → 200 { badges: { <id>: { key, track, tier, label, description } | null } }
+  // GET /api/badges?ids=<uuid>,<uuid> → 200 { badges: { <id>: [{ key, track, tier, label, description }] } } (mỗi chuỗi một huy hiệu cao nhất; [] nếu không có)
   r.get('/', validate({ query }), async (req, res, next) => {
     try {
       const ids = [...new Set(req.query.ids.split(','))];
       const featured = await loadFeaturedBadges(db(), ids, now());
-      res.json({ badges: Object.fromEntries(ids.map((id) => [id, featured.get(id) ?? null])) });
+      res.json({ badges: Object.fromEntries(ids.map((id) => [id, featured.get(id) ?? []])) });
     } catch (e) {
       next(e);
     }

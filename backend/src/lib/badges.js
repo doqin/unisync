@@ -41,11 +41,17 @@ export function earnedKeys(sessions, now) {
   return BADGES.filter((b) => METRIC[b.track](progress) >= b.threshold).map((b) => b.key);
 }
 
-/** Huy hiệu hiện cạnh tên: bậc cao nhất, bằng bậc thì theo thứ tự danh mục; bỏ khóa lạ. */
-export function featuredBadge(keys) {
-  const [top] = keys.filter((k) => BY_KEY.has(k))
-    .sort((a, b) => BY_KEY.get(b).tier - BY_KEY.get(a).tier || ORDER.get(a) - ORDER.get(b));
-  return top ? publicBadge(top) : null;
+/**
+ * Huy hiệu hiện cạnh tên: bậc cao nhất của MỖI chuỗi (tập trung, streak) nên có tối đa 2 cái;
+ * bậc thấp hơn trong cùng chuỗi bị ẩn. Thứ tự theo danh mục (tập trung trước, streak sau); bỏ khóa lạ.
+ */
+export function featuredBadges(keys) {
+  const top = new Map(); // track → khóa có bậc cao nhất
+  for (const key of keys) {
+    const b = BY_KEY.get(key);
+    if (b && (!top.has(b.track) || b.tier > BY_KEY.get(top.get(b.track)).tier)) top.set(b.track, key);
+  }
+  return [...top.values()].sort((a, b) => ORDER.get(a) - ORDER.get(b)).map(publicBadge);
 }
 
 /** Đọc phiên trong cửa sổ gần nhất của nhiều người: Map<userId, phiên[]>. Phân trang vì PostgREST cắt 1000 dòng. */
@@ -67,15 +73,9 @@ async function loadWindowSessions(sb, userIds, now) {
   }
 }
 
-/** Map<userId, huy hiệu cao nhất | null> cho một tập người dùng (1 truy vấn). */
+/** Map<userId, huy hiệu[]> (mỗi chuỗi một huy hiệu cao nhất; rỗng nếu không có) cho một tập người dùng (1 truy vấn). */
 export async function loadFeaturedBadges(sb, userIds, now = Date.now()) {
   const ids = [...new Set(userIds.filter(Boolean))];
   const sessions = await loadWindowSessions(sb, ids, now);
-  return new Map(ids.map((id) => [id, featuredBadge(earnedKeys(sessions.get(id) ?? [], now))]));
-}
-
-/** Mọi huy hiệu đang giữ của một người (dạng công khai, thứ tự danh mục). */
-export async function loadEarnedBadges(sb, userId, now = Date.now()) {
-  const sessions = await loadWindowSessions(sb, [userId], now);
-  return earnedKeys(sessions.get(userId) ?? [], now).map(publicBadge);
+  return new Map(ids.map((id) => [id, featuredBadges(earnedKeys(sessions.get(id) ?? [], now))]));
 }

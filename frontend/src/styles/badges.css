@@ -8,3 +8,4 @@
 .study-badge--tier4 { background: #dff3ff; color: #0b4f77; border-color: #8fd0f5; }
 .study-badge--locked { cursor: default; }
 .study-badge--label.study-badge--locked { background: transparent; color: var(--bs-secondary-color); border: 1px dashed var(--bs-border-color); }
+.study-badge-group { display: inline-flex; align-items: center; gap: .25rem; vertical-align: middle; }

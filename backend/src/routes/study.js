@@ -20,7 +20,7 @@ async function loadSessions(sb, userId) {
   const PAGE_SIZE = 1000; // giới hạn số dòng mỗi lần đọc của PostgREST
   const sessions = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await sb.from('study_sessions').select('started_at, duration_minutes')
+    const { data, error } = await sb.from('study_sessions').select('started_at, duration_minutes, label')
       .eq('user_id', userId).order('started_at').order('id').range(offset, offset + PAGE_SIZE - 1);
     if (error) throw error;
     const rows = data ?? [];
@@ -82,7 +82,7 @@ export function createStudyRouter({ db = supabaseAdmin, now = Date.now } = {}) {
   });
 
   // FR-STU-05, FR-STU-06 → { today, week, month: { minutes, sessions }, streak: { current, longest, today_done },
-  //   daily: [{ date: "YYYY-MM-DD", minutes, sessions }] (30 ngày gần nhất, cũ → mới),
+  //   daily: [{ date: "YYYY-MM-DD", minutes, sessions, labels: [{ label, minutes }] }] (30 ngày gần nhất, cũ → mới),
   //   badge_progress: { focus_minutes_30d, current_streak },
   //   badges: [{ key, track, tier, label, description, threshold, earned }] } – huy hiệu tính tại chỗ, không lưu.
   r.get('/stats', async (req, res, next) => {

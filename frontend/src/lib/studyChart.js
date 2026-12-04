@@ -11,6 +11,12 @@ export function formatDay(date) {
   return `${day}/${month}`;
 }
 
+const SHORT_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']; // theo getUTCDay()
+
+/** "2026-12-09" → "T4, 09/12" */
+export const formatShortDay = (date) =>
+  `${SHORT_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${formatDay(date)}`;
+
 /** "2026-12-09" → "Thứ Tư, 09/12/2026" */
 export const formatFullDay = (date) => full.format(new Date(`${date}T00:00:00Z`));
 

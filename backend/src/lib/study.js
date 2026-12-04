@@ -45,9 +45,18 @@ function computeStreak(days, today) {
 }
 
 /**
+ * Nhãn / môn học trong một ngày, nhiều phút nhất trước. Gộp không phân biệt hoa thường, giữ cách viết gặp đầu tiên;
+ * phiên không đặt nhãn thì bỏ qua.
+ * @param {Map<string, { label: string, minutes: number }>} byKey
+ */
+function sortLabels(byKey) {
+  return [...byKey.values()].sort((a, b) => b.minutes - a.minutes || a.label.localeCompare(b.label, 'vi'));
+}
+
+/**
  * Tuần bắt đầu từ thứ Hai; tháng theo lịch. Cả hai là kỳ hiện tại, không phải 7/30 ngày gần nhất.
- * `daily`: đủ DAILY_DAYS ngày gần nhất, cũ → mới, ngày không học bằng 0.
- * @param {{ started_at: string, duration_minutes: number }[]} sessions
+ * `daily`: đủ DAILY_DAYS ngày gần nhất, cũ → mới, ngày không học bằng 0; `labels` là các nhãn đã học trong ngày.
+ * @param {{ started_at: string, duration_minutes: number, label?: string | null }[]} sessions
  * @param {number} now
  */
 export function computeStats(sessions, now) {
@@ -58,13 +67,20 @@ export function computeStats(sessions, now) {
     month: today - (new Date(now + VN_OFFSET).getUTCDate() - 1),
   };
   const totals = Object.fromEntries(Object.keys(firstDay).map((period) => [period, { minutes: 0, sessions: 0 }]));
-  const days = new Map(); // ngày → { minutes, sessions }
+  const days = new Map(); // ngày → { minutes, sessions, labels: Map<khóa, { label, minutes }> }
 
   for (const s of sessions) {
     const day = vnDay(Date.parse(s.started_at) + s.duration_minutes * MINUTE);
-    const total = days.get(day) ?? { minutes: 0, sessions: 0 };
+    const total = days.get(day) ?? { minutes: 0, sessions: 0, labels: new Map() };
     total.minutes += s.duration_minutes;
     total.sessions += 1;
+    const label = typeof s.label === 'string' ? s.label.trim() : '';
+    if (label) {
+      const key = label.toLocaleLowerCase('vi');
+      const entry = total.labels.get(key) ?? { label, minutes: 0 };
+      entry.minutes += s.duration_minutes;
+      total.labels.set(key, entry);
+    }
     days.set(day, total);
     for (const period of Object.keys(firstDay)) {
       if (day < firstDay[period] || day > today) continue;
@@ -75,7 +91,13 @@ export function computeStats(sessions, now) {
 
   const daily = Array.from({ length: DAILY_DAYS }, (_, i) => {
     const day = today - DAILY_DAYS + 1 + i;
-    return { date: new Date(day * DAY).toISOString().slice(0, 10), ...(days.get(day) ?? { minutes: 0, sessions: 0 }) };
+    const d = days.get(day);
+    return {
+      date: new Date(day * DAY).toISOString().slice(0, 10),
+      minutes: d?.minutes ?? 0,
+      sessions: d?.sessions ?? 0,
+      labels: d ? sortLabels(d.labels) : [],
+    };
   });
   return { ...totals, streak: computeStreak(days, today), daily };
 }

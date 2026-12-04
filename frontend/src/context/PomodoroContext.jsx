@@ -1,10 +1,11 @@
 // Đồng hồ Pomodoro dùng chung toàn ứng dụng – phụ trách: Minh Trọng.
 // Đặt ngoài <Routes> để vẫn tự chuyển phiên khi người dùng rời /study sang trang khác.
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { openPipWindow } from '../lib/docPip.js';
 import { useAuth } from './AuthContext.jsx';
 import { useStudyAlerts } from '../hooks/useStudyAlerts.js';
 import { useStudySync } from '../hooks/useStudySync.js';
-import { advance, applySettings, pause, reset, setLabel, skipBreak, start } from '../lib/pomodoro.js';
+import { advance, applySettings, pause, reset, selectPhase, setLabel, skipBreak, start } from '../lib/pomodoro.js';
 import { createPomodoroStore } from '../lib/pomodoroStore.js';
 import { wakeAfter } from '../lib/wakeTimer.js';
 
@@ -50,16 +51,46 @@ export function PomodoroProvider({ children }) {
   const sync = useStudySync(store, userId, timer.pending.length);
   const unlockAlerts = useStudyAlerts(store, userId, timer);
 
+  // Cửa sổ nổi (Document PiP): nội dung do PomodoroPip vẽ vào qua portal, ở đây chỉ giữ cửa sổ.
+  const [pipWindow, setPipWindow] = useState(null);
+  const openPip = useCallback(async () => {
+    const pip = await openPipWindow();
+    if (!pip) return;
+    pip.addEventListener('pagehide', () => setPipWindow(null), { once: true });
+    setPipWindow(pip);
+  }, []);
+  const closePip = useCallback(() => setPipWindow((pip) => { pip?.close(); return null; }), []);
+  // Đổi tài khoản / đăng xuất: đóng cửa sổ nổi của người trước.
+  useEffect(() => closePip, [userId, closePip]);
+  // Dự phòng khi `pagehide` không tới (vd. bấm "Quay lại thẻ" trong cửa sổ nổi): tab chính được focus lại
+  // hoặc hiện lại mà cửa sổ nổi đã đóng thì bỏ nó, để đồng hồ nổi trong trang hiện lại.
+  useEffect(() => {
+    if (!pipWindow) return undefined;
+    const check = () => { if (pipWindow.closed) setPipWindow(null); };
+    const id = setInterval(check, 1000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [pipWindow]);
+
   const value = useMemo(() => ({
     timer,
     settingsReady,
     sync,
+    pipWindow,
+    openPip,
+    closePip,
     start: () => { unlockAlerts(); store.update(start); },
     pause: () => store.update(pause),
     reset: () => store.update(reset),
     skipBreak: () => { unlockAlerts(); store.update(skipBreak); },
     setLabel: (label) => store.update((s) => setLabel(s, label)),
-  }), [store, timer, settingsReady, sync, unlockAlerts]);
+    selectPhase: (phase) => store.update((s, now) => selectPhase(s, phase, now)),
+  }), [store, timer, settingsReady, sync, unlockAlerts, pipWindow, openPip, closePip]);
 
   return <PomodoroContext.Provider value={value}>{children}</PomodoroContext.Provider>;
 }

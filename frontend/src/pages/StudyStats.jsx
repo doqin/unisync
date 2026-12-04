@@ -1,34 +1,66 @@
 // Thống kê học tập (FR-STU-05, FR-STU-06) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Col, Container, Row } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
+import Icon from '../components/Icon.jsx';
 import StudyBadge from '../components/StudyBadge.jsx';
 import StudyChart from '../components/StudyChart.jsx';
+import StudyStreakCard from '../components/StudyStreakCard.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
+import StudyTabs from '../components/StudyTabs.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
 import { api } from '../lib/api.js';
+import { weekComparison } from '../lib/studyStats.js';
 import { formatMinutes } from '../lib/time.js';
 import '../styles/study.css';
 
 const PERIODS = [['today', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này']];
 
-function streakHint({ current, today_done: todayDone }) {
-  if (todayDone) return 'Bạn đã học hôm nay. Tiếp tục vào ngày mai nhé!';
-  if (current > 0) return 'Hoàn thành một phiên hôm nay để giữ streak.';
-  return 'Hoàn thành một phiên hôm nay để bắt đầu streak mới.';
-}
-
 const remaining = (b, p) => (b.track === 'focus'
   ? `${formatMinutes(Math.max(0, b.threshold - p.focus_minutes_30d))} nữa trong 30 ngày`
   : `${Math.max(0, b.threshold - p.current_streak)} ngày nữa`);
 
-function StatCard({ title, value, note, className = '' }) {
+/** "1 giờ 25 phút" với đơn vị nhỏ hơn số; thẻ hẹp thì xuống dòng giữa giờ và phút, không tách số khỏi đơn vị. */
+function Duration({ minutes }) {
+  const words = formatMinutes(minutes).split(' ');
+  const parts = [];
+  for (let i = 0; i < words.length; i += 2) parts.push([words[i], words[i + 1]]);
+  return parts.map(([value, unit], i) => (
+    <Fragment key={unit}>
+      {i > 0 && ' '}
+      <span className="text-nowrap">{value}<span className="study-stat-unit"> {unit}</span></span>
+    </Fragment>
+  ));
+}
+
+/** Học ít hơn vẫn dùng màu trung tính: trang này để khích lệ, không phải để cảnh báo. */
+function WeekTrend({ daily }) {
+  const { current, previous } = weekComparison(daily);
+  const diff = current - previous;
+  if (!previous) return null; // cùng kỳ tuần trước không học thì không có gì để so
+  if (diff > 0) {
+    return (
+      <p className="study-trend is-up mb-0">
+        <Icon name="arrowUp" size={16} />
+        <span>Nhiều hơn {formatMinutes(diff)} so với cùng kỳ tuần trước</span>
+      </p>
+    );
+  }
   return (
-    <Card body className={`h-100 ${className}`.trim()}>
-      <h3 className="h6 text-body-secondary mb-1">{title}</h3>
-      <div className="study-stat-value">{value}</div>
-      {note && <div className="text-body-secondary">{note}</div>}
+    <p className="study-trend mb-0">
+      {diff < 0 ? `Ít hơn ${formatMinutes(-diff)} so với cùng kỳ tuần trước` : 'Bằng cùng kỳ tuần trước'}
+    </p>
+  );
+}
+
+function StatCard({ title, minutes, sessions, children }) {
+  return (
+    <Card body className="h-100">
+      <h3 className="study-stat-title">{title}</h3>
+      <p className="study-stat-value mb-0"><Duration minutes={minutes} /></p>
+      <p className="text-body-secondary mb-0">{sessions} phiên</p>
+      {children}
     </Card>
   );
 }
@@ -53,11 +85,9 @@ export default function StudyStats() {
   const empty = stats ? stats.streak.longest === 0 : undefined;
 
   return (
-    <Container className="py-4">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h1 className="h3 mb-0">Thống kê học tập</h1>
-        <Button as={Link} to="/study" variant="outline-primary">Về đồng hồ</Button>
-      </div>
+    <Container className="study-stats py-4">
+      <h1 className="visually-hidden">Thống kê học tập</h1>
+      <StudyTabs />
       <StudySyncAlert />
       <AsyncState loading={!stats && !error} error={error} empty={empty}
         onRetry={() => setReloadKey((k) => k + 1)} errorTitle="Không tải được thống kê"
@@ -65,29 +95,22 @@ export default function StudyStats() {
         emptyAction={<Button as={Link} to="/study">Bắt đầu học</Button>}>
         {stats && (
           <>
-            <h2 className="h5 mb-3">Streak</h2>
-            <Row className="g-3 mb-2">
-              <Col xs={12} sm={6}>
-                <StatCard title="Hiện tại" value={`${stats.streak.current} ngày`} className="study-streak" />
-              </Col>
-              <Col xs={12} sm={6}><StatCard title="Dài nhất" value={`${stats.streak.longest} ngày`} /></Col>
-            </Row>
-            <p className="text-body-secondary mb-4">{streakHint(stats.streak)}</p>
+            <StudyStreakCard streak={stats.streak} daily={stats.daily} />
             {!stats.streak.today_done && stats.badges.some((b) => b.track === 'streak' && b.earned) && (
-              <Alert variant="warning">Học một phiên hôm nay để không mất huy hiệu streak. Bỏ lỡ cả ngày hôm nay, huy hiệu sẽ biến mất.</Alert>
+              <Alert variant="warning" className="mb-4">Học một phiên hôm nay để không mất huy hiệu streak. Bỏ lỡ cả ngày hôm nay, huy hiệu sẽ biến mất.</Alert>
             )}
 
             <h2 className="h5 mb-3">Thời gian tập trung</h2>
-            <Row className="g-3 mb-2">
+            {/* Điện thoại: hôm nay một hàng, tuần và tháng chung một hàng. */}
+            <Row className="g-3 mb-4">
               {PERIODS.map(([key, title]) => (
-                <Col xs={12} md={4} key={key}>
-                  <StatCard title={title} value={formatMinutes(stats[key].minutes)} note={`${stats[key].sessions} phiên`} />
+                <Col xs={key === 'today' ? 12 : 6} md={4} key={key}>
+                  <StatCard title={title} minutes={stats[key].minutes} sessions={stats[key].sessions}>
+                    {key === 'week' && <WeekTrend daily={stats.daily} />}
+                  </StatCard>
                 </Col>
               ))}
             </Row>
-            <p className="small text-body-secondary mb-4">
-              Tính theo giờ Việt Nam, vào ngày hoàn thành phiên. Tuần bắt đầu từ thứ Hai.
-            </p>
 
             <StudyChart daily={stats.daily} />
 
@@ -103,6 +126,9 @@ export default function StudyStats() {
                 </Col>
               ))}
             </Row>
+            <p className="small text-body-secondary mb-0">
+              Tính theo giờ Việt Nam, vào ngày hoàn thành phiên. Tuần bắt đầu từ thứ Hai.
+            </p>
           </>
         )}
       </AsyncState>

@@ -77,15 +77,30 @@ test('biểu đồ: đủ 30 ngày gần nhất theo giờ Việt Nam, cũ → m
     done('2026-12-09T00:40:00', 30),
   ], vn('2026-12-09T01:00:00')); // theo UTC vẫn là ngày 08
   assert.equal(daily.length, 30);
-  assert.deepEqual(daily[0], { date: '2026-11-10', minutes: 10, sessions: 1 });
+  assert.deepEqual(daily[0], { date: '2026-11-10', minutes: 10, sessions: 1, labels: [] });
   assert.deepEqual(daily.slice(-3), [
-    { date: '2026-12-07', minutes: 0, sessions: 0 },
-    { date: '2026-12-08', minutes: 20, sessions: 1 },
-    { date: '2026-12-09', minutes: 55, sessions: 2 },
+    { date: '2026-12-07', minutes: 0, sessions: 0, labels: [] },
+    { date: '2026-12-08', minutes: 20, sessions: 1, labels: [] },
+    { date: '2026-12-09', minutes: 55, sessions: 2, labels: [] },
   ]);
   assert.equal(daily.reduce((sum, d) => sum + d.minutes, 0), 85);
 });
 
+
+test('biểu đồ: nhãn theo từng ngày, gộp không phân biệt hoa thường, nhiều phút trước, bỏ phiên không nhãn', () => {
+  const at = (end, minutes, label) => ({ ...done(end, minutes), label });
+  const { daily } = computeStats([
+    at('2026-12-09T08:00:00', 25, 'Giải tích'),
+    at('2026-12-09T09:00:00', 50, '  Lập trình Web '),
+    at('2026-12-09T10:00:00', 25, 'giải tích'),
+    at('2026-12-09T11:00:00', 25, null),
+    at('2026-12-09T12:00:00', 25, '   '),
+    at('2026-12-08T12:00:00', 30, 'Anh văn'),
+  ], vn('2026-12-09T13:00:00'));
+  assert.deepEqual(daily.at(-1).labels, [{ label: 'Giải tích', minutes: 50 }, { label: 'Lập trình Web', minutes: 50 }]);
+  assert.deepEqual(daily.at(-2).labels, [{ label: 'Anh văn', minutes: 30 }]);
+  assert.equal(daily.at(-1).sessions, 5);
+});
 test('sessionId: là UUID, cố định theo người dùng và thời điểm', () => {
   const [a, b] = [randomUUID(), randomUUID()];
   assert.match(sessionId(a, 1), /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -199,7 +214,7 @@ test('GET /stats: chỉ tính phiên của chính mình', async () => {
   const once = { minutes: 50, sessions: 1 };
   const { daily, badges, badge_progress: progress, ...summary } = await stats(); // huy hiệu có test riêng bên dưới
   assert.ok(badges && progress);
-  assert.deepEqual(daily.at(-1), { date: '2026-12-09', ...once });
+  assert.deepEqual(daily.at(-1), { date: '2026-12-09', ...once, labels: [] });
   assert.deepEqual(summary, {
     today: once, week: once, month: once, streak: { current: 1, longest: 1, today_done: true },
   });

@@ -119,6 +119,16 @@ export function skipBreak(state, now) {
   return current.phase === 'focus' ? current : run(nextPhase(current), now);
 }
 
+/**
+ * Người dùng tự chọn loại phiên. Chỉ khi chưa chạy, để không nhảy phiên giữa chừng làm sai chu kỳ hay số phiên
+ * đã lưu. Giữ số phiên tập trung đã xong; tự chọn nghỉ dài thì hết nghỉ dài vẫn bắt đầu chu kỳ mới như bình thường.
+ */
+export function selectPhase(state, phase, now) {
+  const current = advance(state, now);
+  if (current.status !== 'idle' || !(phase in PHASES) || phase === current.phase) return current;
+  return idle(current, phase);
+}
+
 /** Đổi cài đặt: phiên chưa bắt đầu đổi ngay; phiên đang chạy / tạm dừng giữ nguyên, áp dụng từ phiên kế tiếp. */
 export function applySettings(state, raw, now) {
   const settings = normalizeSettings(raw);

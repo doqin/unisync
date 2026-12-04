@@ -172,6 +172,16 @@ body { background: var(--us-bg); color: var(--us-text); }
   .app-shell.has-bottom-nav { padding-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 
+/* ---------- Khung trang: 3 cỡ dùng chung để mọi trang thẳng lề với nhau ----------
+   Dùng trên <Container>: <Container className="page-wide py-4">. Ghi đè max-width theo breakpoint của .container,
+   nên dưới mức tối đa trang luôn rộng hết màn hình (trừ lề 12px hai bên của Bootstrap).
+   - page-form   480px  : đăng nhập, đăng ký, xác thực, 404
+   - page-narrow 720px  : biểu mẫu, hồ sơ, cài đặt, danh sách
+   - page-wide   1140px : bảng tin, thư viện, nhóm, Góc học tập */
+.container.page-form { max-width: 480px; }
+.container.page-narrow { max-width: 720px; }
+.container.page-wide { max-width: 1140px; }
+
 /* ---------- Footer ---------- */
 .app-footer { background: var(--us-surface); flex-shrink: 0; }
 .footer-link { color: var(--us-text-muted); text-decoration: none; }

@@ -234,8 +234,8 @@ export default function Library() {
   }
 
   return (
-    <Container className="py-4 library-page lib-browse">
-      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 ps-3">
+    <Container className="page-wide py-4 library-page lib-browse">
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
           <h1 className="lib-page-title mb-0">Thư viện tài liệu</h1>
         </div>
@@ -247,7 +247,7 @@ export default function Library() {
         </Button>
       </div>
 
-      <div className="lib-tabs mb-3 px-3" role="tablist" aria-label="Phạm vi tài liệu">
+      <div className="lib-tabs mb-3" role="tablist" aria-label="Phạm vi tài liệu">
         <button type="button" role="tab" aria-selected={!mine} className={`lib-tab ${!mine ? 'active' : ''}`} onClick={() => switchTab(false)}>
           Tất cả
         </button>
@@ -257,7 +257,7 @@ export default function Library() {
       </div>
 
       {!mine && !hasFilter && recent.length > 0 && (
-        <section className="mb-2 px-3" aria-label="Xem gần đây">
+        <section className="mb-2" aria-label="Xem gần đây">
           <div className="small text-muted mb-2">Xem gần đây</div>
           <div className="lib-recent">
             {recent.map((d) => (
@@ -319,7 +319,7 @@ export default function Library() {
 
       {/* Dòng trạng thái: số kết quả bên trái; chuyển dạng xem và Xóa bộ lọc bên phải. Luôn có mặt nên danh sách không nhảy. */}
       {!loading || items.length > 0 ? (
-        <div className="d-flex justify-content-between align-items-center mb-2 px-3" style={{ minHeight: 28 }}>
+        <div className="d-flex justify-content-between align-items-center mb-2" style={{ minHeight: 28 }}>
           <span className="small text-muted" aria-live="polite">
             {err ? '' : `${items.length} kết quả${hasMore ? '+' : ''}`}
           </span>
@@ -349,7 +349,7 @@ export default function Library() {
       )}
 
       {/* Thụt 16px cùng đường lề với tiêu đề, tab và dòng trạng thái */}
-      <div className="px-3">{results}</div>
+      <div>{results}</div>
     </Container>
   );
 }

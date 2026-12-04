@@ -156,7 +156,7 @@ export default function Search() {
   }
 
   return (
-    <Container className="py-4" style={{ maxWidth: 720 }}>
+    <Container className="page-narrow py-4">
       <h1 className="h3 mb-3">Tìm kiếm người dùng</h1>
       <Form role="search" onSubmit={(e) => { e.preventDefault(); setParams(draft.trim() ? { q: draft.trim() } : {}); }}>
         <InputGroup className="search-group mb-4">

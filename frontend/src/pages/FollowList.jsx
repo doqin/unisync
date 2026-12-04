@@ -134,7 +134,7 @@ export default function FollowList({ tab = 'followers' }) {
   const notFoundErr = [ownerError, list.error].find((e) => e && [400, 404].includes(e.status));
   if (notFoundErr) {
     return (
-      <Container className="py-5" style={{ maxWidth: 560 }}>
+      <Container className="page-narrow py-5">
         <h1 className="visually-hidden">Không tìm thấy người dùng</h1>
         <EmptyState
           title="Không tìm thấy người dùng"
@@ -189,7 +189,7 @@ export default function FollowList({ tab = 'followers' }) {
     : null;
 
   return (
-    <Container className="py-4" style={{ maxWidth: 720 }}>
+    <Container className="page-narrow py-4">
       <div className="d-flex align-items-center gap-2 gap-sm-3 mb-2">
         <button
           type="button"

@@ -85,7 +85,7 @@ export default function StudyStats() {
   const empty = stats ? stats.streak.longest === 0 : undefined;
 
   return (
-    <Container className="study-stats py-4">
+    <Container className="page-wide study-stats py-4">
       <h1 className="visually-hidden">Thống kê học tập</h1>
       <StudyTabs />
       <StudySyncAlert />

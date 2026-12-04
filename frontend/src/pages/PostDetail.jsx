@@ -163,7 +163,7 @@ export default function PostDetail() {
   };
 
   return (
-    <Container className="py-4 soc-dashboard-wrap">
+    <Container className="page-wide py-4 soc-dashboard-wrap">
       <div className="soc-dashboard-grid soc-dashboard-grid--single">
         <div className="soc-dashboard-main">
           <header className="d-flex align-items-center gap-2 gap-sm-3 mb-3">

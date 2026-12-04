@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 export default function NotFound() {
   const { user } = useAuth();
   return (
-    <Container className="py-5" style={{ maxWidth: 560 }}>
+    <Container className="page-form py-5">
       <h1 className="visually-hidden">Không tìm thấy trang</h1>
       <EmptyState
         title="Không tìm thấy trang"

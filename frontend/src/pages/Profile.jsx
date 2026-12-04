@@ -144,7 +144,7 @@ export default function Profile() {
 
   if (error && [400, 404].includes(error.status)) {
     return (
-      <Container className="py-5" style={{ maxWidth: 560 }}>
+      <Container className="page-narrow py-5">
         <h1 className="visually-hidden">Không tìm thấy người dùng</h1>
         <EmptyState title="Không tìm thấy người dùng" message="Hồ sơ không tồn tại hoặc đường dẫn không đúng."
           action={<Button as={Link} to="/home">Về trang chủ</Button>} />
@@ -155,7 +155,7 @@ export default function Profile() {
   const loading = !profile && !error;
 
   return (
-    <Container className="py-4" style={{ maxWidth: 720 }}>
+    <Container className="page-narrow py-4">
       {loading ? <ProfileSkeleton /> : (
         <AsyncState loading={false} error={error} onRetry={load} errorTitle="Không tải được hồ sơ">
           {profile && (

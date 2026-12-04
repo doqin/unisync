@@ -998,10 +998,6 @@
 }
 
 /* Dashboard Trang chủ 2 cột & bảng màu tươi sáng (FR-SOC-02) */
-.soc-dashboard-wrap {
-  max-width: 1040px;
-}
-
 .soc-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

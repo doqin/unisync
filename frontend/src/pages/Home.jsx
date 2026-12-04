@@ -145,7 +145,7 @@ export default function Home() {
   };
 
   return (
-    <Container className="py-4 soc-dashboard-wrap">
+    <Container className="page-wide py-4 soc-dashboard-wrap">
       <div className="soc-dashboard-grid">
         <div className="soc-dashboard-main">
           <header className="soc-feed-header d-flex align-items-end justify-content-between gap-2 mb-3">

@@ -142,7 +142,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <Container className="py-5" style={{ maxWidth: 440 }}>
+    <Container className="page-form py-5">
       <BackButton fallback="/login" className="mb-2" />
       <Card body>
         <h1 className="h4 mb-3">{title}</h1>

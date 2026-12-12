@@ -1,3 +1,4 @@
+import { notifyTeamup } from '../lib/teamupEmail.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
@@ -19,7 +20,7 @@ const create = fields.extend({ group_id: z.uuid() });
 const edit = fields.partial().refine((body) => Object.keys(body).length > 0);
 const handle = (fn) => (req, res, next) => fn(req, res).catch(next);
 
-export function createTeamupsRouter({ db = supabaseAdmin } = {}) {
+export function createTeamupsRouter({ db = supabaseAdmin, notify = notifyTeamup } = {}) {
   const r = Router();
   r.get('/', validate({ query: teamupQuery }), handle(async (req, res) => {
     const query = teamupQuery.parse(req.query);
@@ -79,6 +80,10 @@ export function createTeamupsRouter({ db = supabaseAdmin } = {}) {
       p_actor: req.user.id, p_group: post.group_id, p_post: post.id,
       p_request: req.params.requestId ?? null, p_action: action, p_message: req.body.message ?? null,
     });
+    if (action !== 'cancelled') {
+      // Only committed transitions generate notifications. Mail failure never reverses a decision.
+      await notify(sb, { post, request: result, actor: req.profile });
+    }
     res.status(submitting ? 201 : 200).json(result);
   });
   r.post('/:id/requests', validate({

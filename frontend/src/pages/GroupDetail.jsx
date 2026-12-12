@@ -6,6 +6,7 @@ import { Badge, Button, Card, Col, Container, ListGroup, Modal, Row } from 'reac
 import AsyncState from '../components/AsyncState.jsx';
 import Avatar from '../components/Avatar.jsx';
 import BackButton from '../components/BackButton.jsx';
+import TeamupCard from '../components/TeamupCard.jsx';
 import DocCard from '../components/DocCard.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Icon from '../components/Icon.jsx';
@@ -34,11 +35,7 @@ const DETAIL_TABS = [
   { key: 'members', label: 'Thành viên', icon: 'members' },
 ];
 
-const TEAMUP_STATUS = {
-  open: { label: 'Đang mở', icon: 'check', bg: 'success-subtle', text: 'success-emphasis' },
-  filled: { label: 'Đã đủ', icon: 'members', bg: 'warning-subtle', text: 'warning-emphasis' },
-  closed: { label: 'Đã đóng', icon: 'lock', bg: 'secondary-subtle', text: 'secondary-emphasis' },
-};
+
 
 function memberSubtitle(u) {
   if (!u) return '';
@@ -215,35 +212,9 @@ function GroupDocumentsTab({ group }) {
 
 function GroupTeamupsTab({ group }) {
   const isCourse = group.type === 'course';
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(isCourse);
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    if (!isCourse) {
-      setItems([]);
-      setLoading(false);
-      setError(null);
-      return undefined;
-    }
-    let alive = true;
-    setLoading(true);
-    setError(null);
-    api(`/groups/${group.id}/teamups`)
-      .then((res) => {
-        if (alive) setItems(Array.isArray(res?.items) ? res.items : []);
-      })
-      .catch((ex) => {
-        if (alive) setError(ex);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [group.id, isCourse, reloadKey]);
+  const list = usePagedList((page) => isCourse
+    ? api('/groups/' + group.id + '/teamups?page=' + page)
+    : Promise.resolve({ items: [] }), [group.id, isCourse]);
 
   if (!isCourse) {
     return (
@@ -270,70 +241,12 @@ function GroupTeamupsTab({ group }) {
         </Button>
       </div>
 
-      <AsyncState
-        loading={loading}
-        error={error}
-        empty={!loading && !error && items.length === 0}
-        onRetry={() => setReloadKey((k) => k + 1)}
-        errorTitle="Không tải được danh sách Team-up"
-        emptyTitle="Chưa có bài tìm đồng đội"
-        emptyMessage="Hiện chưa có tin tuyển thành viên nào trong nhóm học phần này."
-        emptyAction={
-          <Button as={Link} to="/teamups" size="sm" variant="outline-primary">
-            Đi tới trang Team-up
-          </Button>
-        }
-      >
-        <ListGroup>
-          {items.map((t, idx) => {
-            const st = TEAMUP_STATUS[t.status] ?? TEAMUP_STATUS.open;
-            const authorName = t.author?.full_name || 'Sinh viên';
-            return (
-              <ListGroup.Item
-                key={t.id}
-                className="ui-fade-up py-3"
-                style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
-              >
-                <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-1">
-                  <Link to={`/teamups/${t.id}`} className="fw-semibold text-reset text-decoration-none">
-                    {t.title}
-                  </Link>
-                  <Badge bg={st.bg} text={st.text}>
-                    <IconLabel name={st.icon}>{st.label}</IconLabel>
-                  </Badge>
-                </div>
-                {t.description && (
-                  <p className="small text-body-secondary grp-desc-clamp mb-2">{t.description}</p>
-                )}
-                <div className="d-flex align-items-center flex-wrap gap-2 small text-body-secondary">
-                  <span>{authorName}</span>
-                  <span>·</span>
-                  <span className="d-inline-flex align-items-center gap-1">
-                    <GroupIcon name="members" size={14} />
-                    <span>
-                      {t.slots}
-                      <span className="visually-hidden"> bạn cần tìm</span>
-                    </span>
-                  </span>
-                  {t.deadline && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <IconLabel name="calendar">
-                        <span className="visually-hidden">Hạn </span>
-                        {new Date(t.deadline).toLocaleDateString('vi-VN')}
-                      </IconLabel>
-                    </>
-                  )}
-                  {(t.roles_needed ?? []).map((role) => (
-                    <Badge key={role} bg="light" text="dark" className="border">
-                      {role}
-                    </Badge>
-                  ))}
-                </div>
-              </ListGroup.Item>
-            );
-          })}
-        </ListGroup>
+      <AsyncState loading={list.loading} error={list.error} empty={!list.items.length} onRetry={list.retry}
+        emptyTitle="Chưa có bài tìm đồng đội" emptyMessage="Mở bảng Team-up để đăng bài đầu tiên của học phần.">
+        <div className="teamup-grid">
+          {list.items.map((post) => <TeamupCard key={post.id} post={post} />)}
+        </div>
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} />
       </AsyncState>
     </>
   );

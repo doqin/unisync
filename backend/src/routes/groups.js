@@ -10,6 +10,7 @@
 //   - GET    /api/groups/:id/posts              Bảng tin nhóm phân trang cursor (đăng bài mới qua POST /api/posts kèm group_id)
 //   - GET    /api/groups/:id/teamups            Danh sách bài tìm đồng đội trong nhóm
 //   - DELETE /api/groups/:id/leave              Rời nhóm hoặc hủy yêu cầu đang pending (alias: DELETE /api/groups/:id/membership)
+import { listTeamups, teamupQuery } from '../lib/teamups.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
@@ -23,7 +24,6 @@ import {
   assertGroupAccess,
   encodeCursor,
   hydratePosts,
-  loadSignedAuthors,
   signAvatars,
 } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
@@ -484,7 +484,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
   );
 
   // FR-GRP-04: Danh sách bài team-up trong nhóm (chỉ thành viên đã duyệt hoặc Admin).
-  r.get('/:id/teamups', validate({ params: groupIdParam }), async (req, res, next) => {
+  r.get('/:id/teamups', validate({ params: groupIdParam, query: teamupQuery }), async (req, res, next) => {
     try {
       const sb = db();
       await assertGroupAccess(
@@ -495,23 +495,9 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         'Chỉ thành viên đã được duyệt mới xem được bài tìm đồng đội của nhóm',
       );
 
-      const { data: rows, error } = await sb
-        .from('teamup_posts')
-        .select('id, group_id, author_id, title, description, roles_needed, slots, deadline, status, created_at')
-        .eq('group_id', req.params.id)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-
-      const list = rows ?? [];
-      if (list.length === 0) return res.json({ items: [] });
-
-      const authorMap = await loadSignedAuthors(sb, list.map((t) => t.author_id));
-      const items = list.map((t) => ({
-        ...t,
-        author: authorMap.get(t.author_id) ?? null,
+      res.json(await listTeamups(sb, req.user.id, {
+        ...teamupQuery.parse(req.query), group_id: req.params.id,
       }));
-
-      res.json({ items });
     } catch (e) {
       next(e);
     }

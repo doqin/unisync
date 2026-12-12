@@ -1,0 +1,9 @@
+.teamup-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.teamup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
+.teamup-grid > article:only-child { max-width: 36rem; }
+.teamup-grid > article:focus-within { outline: 2px solid var(--us-primary); outline-offset: 2px; }
+.teamup-grid .grp-desc-clamp { -webkit-line-clamp: 3; }
+.teamup-form input[type="datetime-local"] { min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .teamup-grid > article { transition: none; transform: none; }
+}

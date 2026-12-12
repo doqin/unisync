@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="470" viewBox="0 0 1060 470">
+<defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#355574"/></marker></defs>
+<rect x="197" y="4" width="854" height="461" rx="9" fill="white" stroke="#355574" stroke-width="2"/>
+<circle cx="95" cy="27" r="11" fill="#e3f5f2" stroke="#006e69" stroke-width="3"/>
+<path d="M 95 38 v31 m-22 -19 h44 m-22 19 l-16 18 m16 -18 l16 18" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="95" y="110.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Người viết</text>
+<path d="M 118 50 L240 60" fill="none" stroke="#355574" stroke-width="2.4" />
+<path d="M 118 50 L184 9 H827 V18" fill="none" stroke="#355574" stroke-width="2.4" />
+<ellipse cx="415" cy="60" rx="175" ry="42" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="415" y="66.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Đăng bài và ảnh</text>
+<ellipse cx="827" cy="60" rx="175" ry="42" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="827" y="66.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Chỉnh sửa bài đã đăng</text>
+<circle cx="95" cy="142" r="11" fill="#e3f5f2" stroke="#006e69" stroke-width="3"/>
+<path d="M 95 153 v31 m-22 -19 h44 m-22 19 l-16 18 m16 -18 l16 18" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="95" y="225.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Người đọc</text>
+<path d="M 118 165 L240 175" fill="none" stroke="#355574" stroke-width="2.4" />
+<path d="M 118 165 L184 124 H827 V133" fill="none" stroke="#355574" stroke-width="2.4" />
+<ellipse cx="415" cy="175" rx="175" ry="42" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="415" y="181.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Theo dõi và bình luận</text>
+<ellipse cx="827" cy="175" rx="175" ry="42" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="827" y="181.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Tìm và tải tài liệu</text>
+<circle cx="95" cy="257" r="11" fill="#e3f5f2" stroke="#006e69" stroke-width="3"/>
+<path d="M 95 268 v31 m-22 -19 h44 m-22 19 l-16 18 m16 -18 l16 18" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="95" y="340.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Thành viên</text>
+<path d="M 118 280 L240 290" fill="none" stroke="#355574" stroke-width="2.4" />
+<path d="M 118 280 L184 239 H827 V248" fill="none" stroke="#355574" stroke-width="2.4" />
+<ellipse cx="415" cy="290" rx="175" ry="42" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="415" y="296.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Tải tài liệu lên học phần</text>
+<ellipse cx="827" cy="290" rx="175" ry="42" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="827" y="296.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Quản lý tài liệu của mình</text>
+<circle cx="95" cy="372" r="11" fill="#e3f5f2" stroke="#006e69" stroke-width="3"/>
+<path d="M 95 383 v31 m-22 -19 h44 m-22 19 l-16 18 m16 -18 l16 18" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="95" y="455.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Người học</text>
+<path d="M 118 395 L240 405" fill="none" stroke="#355574" stroke-width="2.4" />
+<path d="M 118 395 L184 354 H827 V363" fill="none" stroke="#355574" stroke-width="2.4" />
+<ellipse cx="415" cy="405" rx="175" ry="42" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="415" y="411.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Chạy phiên Pomodoro</text>
+<ellipse cx="827" cy="405" rx="175" ry="42" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="827" y="398.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">Xem thời gian học</text>
+<text x="827" y="424.93" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="21">và chuỗi ngày</text>
+</svg>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="819" viewBox="0 0 1060 819">
+<defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#355574"/></marker></defs>
+<text x="152" y="29.26" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Thực thể cha</text>
+<text x="533" y="29.26" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Khóa liên kết</text>
+<text x="904" y="29.26" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Thực thể con</text>
+<rect x="6" y="56" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="56" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="92.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">auth.users</text>
+<text x="907" y="92.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">profiles</text>
+<path d="M 298 97 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="84.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="84.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..1</text>
+<text x="526" y="84.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">id</text>
+<rect x="6" y="141" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="141" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="177.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">profiles</text>
+<text x="907" y="177.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">follows</text>
+<path d="M 298 182 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="169.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="169.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="169.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">follower_id / followee_id</text>
+<rect x="6" y="226" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="226" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="262.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">profiles</text>
+<text x="907" y="262.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">posts</text>
+<path d="M 298 267 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="254.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="254.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="254.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">author_id</text>
+<rect x="6" y="311" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="311" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="347.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">groups</text>
+<text x="907" y="347.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">posts</text>
+<path d="M 298 352 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="339.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..1</text>
+<text x="717" y="339.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="339.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">group_id</text>
+<rect x="6" y="396" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="396" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="432.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">posts</text>
+<text x="907" y="432.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">comments</text>
+<path d="M 298 437 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="424.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="424.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="424.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">post_id</text>
+<rect x="6" y="481" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="481" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="517.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">posts</text>
+<text x="907" y="517.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">likes</text>
+<path d="M 298 522 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="509.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="509.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="509.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">post_id</text>
+<rect x="6" y="566" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="566" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="602.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">comments</text>
+<text x="907" y="602.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">comment_reactions</text>
+<path d="M 298 607 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="594.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="594.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="594.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">comment_id</text>
+<rect x="6" y="651" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="651" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="687.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">profiles</text>
+<text x="907" y="687.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">notifications</text>
+<path d="M 298 692 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="679.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="679.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="679.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">user_id</text>
+<rect x="6" y="736" width="292" height="60" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<rect x="760" y="736" width="294" height="60" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="152" y="772.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">profiles</text>
+<text x="907" y="772.6" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">reports</text>
+<path d="M 298 777 H760" fill="none" stroke="#355574" stroke-width="2.4" />
+<text x="332" y="764.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">1</text>
+<text x="717" y="764.94" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="18">0..*</text>
+<text x="526" y="764.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">reporter_id</text>
+</svg>

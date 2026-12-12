@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="493" viewBox="0 0 1060 493">
+<defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#355574"/></marker></defs>
+<rect x="14" y="182" width="220" height="96" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="124" y="223.76" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Trình duyệt</text>
+<text x="124" y="250.76" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">React</text>
+<rect x="407" y="182" width="232" height="96" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="523" y="223.76" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Express</text>
+<text x="523" y="250.76" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">JWT và quyền</text>
+<rect x="799" y="12" width="245" height="88" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="921.5" y="63.26" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Supabase Auth</text>
+<rect x="799" y="133" width="245" height="88" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="921.5" y="170.76" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">PostgreSQL</text>
+<text x="921.5" y="197.76" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">RLS và RPC</text>
+<rect x="799" y="255" width="245" height="88" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="921.5" y="306.26" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Storage riêng tư</text>
+<rect x="799" y="388" width="245" height="88" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="921.5" y="439.26" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Brevo</text>
+<path d="M 234 230 H407" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="320" y="210.6" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">REST /api</text>
+<path d="M 124 182 V54 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="405" y="38.6" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Đăng nhập và duy trì phiên</text>
+<path d="M 523 182 V112 H730 V81 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="608" y="97.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Đăng ký</text>
+<path d="M 639 205 H723 V177 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="688" y="157.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">SQL</text>
+<path d="M 639 253 H697 V298 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="651" y="330.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">URL ký sẵn</text>
+<path d="M 523 278 V435 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="647" y="418.6" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Thư Team-up</text>
+<path d="M 124 278 V367 H766 V326 H799" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<text x="312" y="351.6" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="20">Tải tệp trực tiếp</text>
+</svg>

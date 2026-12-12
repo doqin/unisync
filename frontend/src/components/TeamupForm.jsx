@@ -36,7 +36,7 @@ export default function TeamupForm({ post, courses, groupId, onHide, onSaved }) 
   }
 
   return (
-    <Modal show centered scrollable onHide={() => !busy && onHide()} aria-labelledby="teamup-form-title">
+    <Modal className="teamup-controls" show centered scrollable onHide={() => !busy && onHide()} aria-labelledby="teamup-form-title">
       <Modal.Header closeButton={!busy} closeLabel="Đóng">
         <Modal.Title id="teamup-form-title" className="h5">{post ? 'Sửa bài tuyển' : 'Đăng bài tìm đồng đội'}</Modal.Title>
       </Modal.Header>

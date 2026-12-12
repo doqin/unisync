@@ -7,3 +7,12 @@
 @media (prefers-reduced-motion: reduce) {
   .teamup-grid > article { transition: none; transform: none; }
 }
+
+[data-bs-theme="dark"] .teamup-controls .btn-outline-secondary {
+  --bs-btn-color: var(--bs-secondary-color);
+  --bs-btn-border-color: var(--bs-secondary-color);
+}
+[data-bs-theme="dark"] .teamup-controls .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: var(--bs-danger-text-emphasis);
+}

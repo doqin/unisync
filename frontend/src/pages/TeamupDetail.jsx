@@ -46,7 +46,7 @@ export default function TeamupDetail() {
   }
 
   return (
-    <Container className="py-4" style={{ maxWidth: 820 }}>
+    <Container className="teamup-controls py-4" style={{ maxWidth: 820 }}>
       <BackButton fallback="/teamups" className="mb-3" />
       <AsyncState loading={!post && !error} error={error} onRetry={reload}>
         {post && <TeamupCard post={post} detail>
@@ -62,7 +62,7 @@ export default function TeamupDetail() {
         </TeamupCard>}
       </AsyncState>
       {action === 'edit' && <TeamupForm post={post} onHide={() => setAction('')} onSaved={reload} />}
-      <Modal centered show={deleting || action === 'close'} onHide={() => !busy && setAction('')}
+      <Modal className="teamup-controls" centered show={deleting || action === 'close'} onHide={() => !busy && setAction('')}
         onExited={() => setActionError(null)} aria-labelledby="teamup-confirm">
         <Modal.Header closeButton={!busy} closeLabel="Đóng">
           <Modal.Title id="teamup-confirm" className="h5">{deleting ? 'Xóa bài tuyển?' : 'Đóng tuyển?'}</Modal.Title>

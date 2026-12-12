@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { supabaseAdmin } from '../lib/supabase.js';
-import { notFound } from '../lib/errors.js';
-import { assertGroupAccess } from '../lib/posts.js';
+import { forbidden, notFound } from '../lib/errors.js';
+import { assertGroupAccess, loadSignedAuthors } from '../lib/posts.js';
 import { listTeamups, loadTeamup, requireCourseMember, teamupQuery, teamupRpc } from '../lib/teamups.js';
 
 const params = z.object({ id: z.uuid() });
@@ -31,7 +31,10 @@ export function createTeamupsRouter({ db = supabaseAdmin } = {}) {
     const post = await loadTeamup(db(), req);
     const { items } = await listTeamups(db(), req.user.id, { id: post.id });
     if (!items.length) throw notFound('Không tìm thấy bài tuyển');
-    res.json(items[0]);
+    const { data, error } = await db().from('teamup_requests')
+      .select('id, status, message, created_at').eq('teamup_id', post.id).eq('user_id', req.user.id).maybeSingle();
+    if (error) throw error;
+    res.json({ ...items[0], my_request: data });
   }));
 
   const save = (action) => handle(async (req, res) => {
@@ -55,6 +58,36 @@ export function createTeamupsRouter({ db = supabaseAdmin } = {}) {
   r.patch('/:id', validate({ params, body: edit }), save('edit'));
   r.patch('/:id/close', validate({ params }), save('close'));
   r.delete('/:id', validate({ params }), save('delete'));
+  r.get('/:id/requests', validate({ params }), handle(async (req, res) => {
+    const sb = db();
+    const post = await loadTeamup(sb, req, { owner: true, write: true });
+    const { data, error } = await sb.from('teamup_requests')
+      .select('id, user_id, status, message, created_at').eq('teamup_id', post.id)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    const people = await loadSignedAuthors(sb, data.map((item) => item.user_id));
+    res.json({ items: data.map((item) => ({ ...item, user: people.get(item.user_id) })) });
+  }));
+
+  const request = (submitting) => handle(async (req, res) => {
+    const sb = db();
+    const action = submitting ? 'pending' : req.body.status;
+    const reviewing = action === 'accepted' || action === 'declined';
+    const post = await loadTeamup(sb, req, { owner: reviewing, write: true });
+    if (!reviewing && post.author_id === req.user.id) throw forbidden('Bạn là chủ bài tuyển');
+    const result = await teamupRpc(sb, 'change_teamup_request', {
+      p_actor: req.user.id, p_group: post.group_id, p_post: post.id,
+      p_request: req.params.requestId ?? null, p_action: action, p_message: req.body.message ?? null,
+    });
+    res.status(submitting ? 201 : 200).json(result);
+  });
+  r.post('/:id/requests', validate({
+    params, body: z.strictObject({ message: z.string().trim().max(500).optional() }),
+  }), request(true));
+  r.patch('/:id/requests/:requestId', validate({
+    params: params.extend({ requestId: z.uuid() }),
+    body: z.strictObject({ status: z.enum(['accepted', 'declined', 'cancelled']) }),
+  }), request(false));
   return r;
 }
 

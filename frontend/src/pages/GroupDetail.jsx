@@ -621,6 +621,7 @@ export default function GroupDetail() {
             <>
               <p className="mb-0">
                 Bạn có chắc muốn rời khỏi nhóm <strong>{group?.name}</strong>? Sau khi rời nhóm, bạn sẽ không xem được bảng tin và các nội dung riêng tư của nhóm cho tới khi được duyệt lại.
+                {group?.type === 'course' && <strong className="d-block mt-2">Các bài Team-up bạn đang tuyển sẽ đóng. Yêu cầu đang chờ và chỗ đã nhận của bạn trong học phần này sẽ bị hủy.</strong>}
               </p>
               {group?.my_role === 'manager' && (
                 <p className="small text-danger mt-2 mb-0">

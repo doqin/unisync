@@ -292,7 +292,11 @@ function fakeSupabase() {
     }),
   };
 
-  return { tables, from, storage };
+  function rpc(name, params) {
+    assert.equal(name, 'list_teamups');
+    return { data: tables.teamup_posts.filter((t) => t.group_id === params.p_group) };
+  }
+  return { tables, from, storage, rpc };
 }
 
 let sb, server, base, currentActor;

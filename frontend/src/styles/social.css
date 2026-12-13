@@ -857,7 +857,7 @@
   }
 }
 
-/* Gắn thẻ @mention trong bình luận & danh sách gợi ý Mutual */
+/* Gắn thẻ @mention trong bài đăng / bình luận & danh sách gợi ý Mutual */
 .soc-mention-link {
   color: var(--us-primary);
   font-weight: 600;
@@ -919,6 +919,27 @@
 .soc-mention-item.is-active {
   background: var(--us-primary-subtle);
   color: var(--us-primary-active);
+}
+
+.soc-mention-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--us-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.soc-mention-status--error {
+  color: var(--bs-danger-text-emphasis, #842029);
+}
+
+.soc-mention-retry {
+  flex-shrink: 0;
+  font-weight: 600;
 }
 
 /* Danh sách người theo dõi / đang theo dõi (FR-SOC-10) */
@@ -1298,7 +1319,8 @@
   .soc-composer-card .btn,
   .soc-feed-refresh-btn,
   .soc-more-btn,
-  .soc-icon-btn {
+  .soc-icon-btn,
+  .soc-mention-item {
     min-height: 44px;
   }
 

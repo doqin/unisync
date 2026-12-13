@@ -1,12 +1,15 @@
-// Khung soạn bài đăng mới (văn bản 1–5000 ký tự, tối đa 4 ảnh) (FR-SOC-01) – phụ trách: Đức Huy.
+// Khung soạn bài đăng mới (văn bản 1–5000 ký tự, hỗ trợ @mention Mutual, tối đa 4 ảnh) (FR-SOC-01, FR-SOC-05) – phụ trách: Đức Huy.
 // Dùng chung cho trang chủ (/home) và bảng tin nhóm (/groups/:id).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Card, Form } from 'react-bootstrap';
 import Avatar from './Avatar.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
+import MentionTextarea from './MentionTextarea.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import useMentionUsers from '../hooks/useMentionUsers.js';
 import { api } from '../lib/api.js';
+import { encodeMentions } from '../lib/mentions.js';
 import {
   MAX_POST_IMAGES,
   POST_IMAGE_ACCEPT,
@@ -26,14 +29,26 @@ const MAX_CONTENT = 5000;
 export default function PostComposer({
   groupId = null,
   onCreated,
-  placeholder = 'Bạn đang học gì hoặc muốn chia sẻ điều gì?',
+  placeholder = 'Bạn đang học gì hoặc muốn chia sẻ điều gì? (gõ @ để gắn thẻ Mutual)',
 }) {
   const { user, profile } = useAuth();
+  const {
+    mutuals,
+    loading: mutualsLoading,
+    error: mutualsError,
+    retry: retryMutuals,
+    knownUsers,
+    registerMention,
+    resetMentions,
+  } = useMentionUsers();
   const [content, setContent] = useState('');
   const [images, setImages] = useState([]); // [{ id, file, previewUrl }]
   const [err, setErr] = useState('');
   const [statusLabel, setStatusLabel] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const encodedLength = useMemo(() => encodeMentions(content, knownUsers).length, [content, knownUsers]);
+  const isOverLimit = encodedLength > MAX_CONTENT;
 
   const fileInputRef = useRef(null);
   const imagesRef = useRef(images);
@@ -103,6 +118,12 @@ export default function PostComposer({
       return;
     }
 
+    const encoded = encodeMentions(trimmed, knownUsers);
+    if (encoded.length > MAX_CONTENT) {
+      setErr(`Nội dung bài đăng tối đa ${MAX_CONTENT} ký tự (hiện tại ${encoded.length} ký tự sau khi tính thẻ gắn @mention).`);
+      return;
+    }
+
     setErr('');
     setBusy(true);
     try {
@@ -120,7 +141,7 @@ export default function PostComposer({
 
       setStatusLabel('Đang đăng bài…');
       const body = {
-        content: trimmed,
+        content: encoded,
         image_urls: uploadedPaths,
         ...(groupId ? { group_id: groupId } : {}),
       };
@@ -129,6 +150,7 @@ export default function PostComposer({
       for (const item of images) URL.revokeObjectURL(item.previewUrl);
       setImages([]);
       setContent('');
+      resetMentions();
       onCreated?.(created);
     } catch (ex) {
       setErr(ex);
@@ -145,14 +167,17 @@ export default function PostComposer({
           <Avatar src={profile?.avatar_url} name={displayName} size={42} decorative />
           <div className="flex-grow-1" style={{ minWidth: 0 }}>
             <Form.Label htmlFor={textId} className="visually-hidden">Nội dung bài đăng</Form.Label>
-            <Form.Control
+            <MentionTextarea
               id={textId}
-              as="textarea"
               rows={3}
               value={content}
+              mutuals={mutuals}
+              mutualsLoading={mutualsLoading}
+              mutualsError={mutualsError}
+              onRetryMutuals={retryMutuals}
+              onMentionPicked={registerMention}
               onChange={(e) => { setContent(e.target.value); if (err) setErr(''); }}
               placeholder={placeholder}
-              maxLength={MAX_CONTENT}
               className="soc-composer-input"
               readOnly={busy}
               aria-busy={busy}
@@ -161,10 +186,15 @@ export default function PostComposer({
               <span className="small text-body-secondary">
                 PNG, JPG hoặc WEBP · tối đa {MAX_POST_IMAGES} ảnh (tự nén ≤ 1 MB)
               </span>
-              <span className="small text-body-secondary flex-shrink-0 ms-2">
-                {content.length}/{MAX_CONTENT}
+              <span className={`small flex-shrink-0 ms-2 ${isOverLimit ? 'text-danger fw-semibold' : 'text-body-secondary'}`}>
+                {encodedLength}/{MAX_CONTENT}
               </span>
             </div>
+            {isOverLimit && (
+              <div className="small text-danger mt-1" role="alert">
+                Nội dung vượt quá giới hạn {MAX_CONTENT} ký tự (thừa {encodedLength - MAX_CONTENT} ký tự khi tính thẻ gắn @mention).
+              </div>
+            )}
           </div>
         </div>
 
@@ -220,7 +250,7 @@ export default function PostComposer({
               <span>{images.length > 0 ? `Ảnh (${images.length}/${MAX_POST_IMAGES})` : 'Thêm ảnh'}</span>
             </Button>
           </div>
-          <Button type="submit" variant="primary" className="px-3 fw-semibold" disabled={busy || !content.trim()}>
+          <Button type="submit" variant="primary" className="px-3 fw-semibold" disabled={busy || !content.trim() || isOverLimit}>
             {busy ? <LoadingSpinner inline label={statusLabel || 'Đang đăng…'} /> : 'Đăng bài'}
           </Button>
         </div>

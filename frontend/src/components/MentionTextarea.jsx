@@ -1,9 +1,11 @@
-// Ô nhập văn bản bình luận hỗ trợ gõ `@` gợi ý tag người dùng Mutual (FR-SOC-03, FR-SOC-05).
+// Ô nhập văn bản hỗ trợ gõ `@` gợi ý tag người dùng Mutual (FR-SOC-01, FR-SOC-03, FR-SOC-05).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Form } from 'react-bootstrap';
+import { Button, Form } from 'react-bootstrap';
 import Avatar from './Avatar.jsx';
 import { MutualBadge } from './FollowButton.jsx';
-import { findActiveMentionQuery, focusCaretAt } from '../lib/mentions.js';
+import LoadingSpinner from './LoadingSpinner.jsx';
+import { errorMessage } from '../lib/errors.js';
+import { findActiveMentionQuery, findMentionTrigger, focusCaretAt } from '../lib/mentions.js';
 
 export default function MentionTextarea({
   textareaRef,
@@ -11,6 +13,9 @@ export default function MentionTextarea({
   onChange,
   onKeyDown,
   mutuals = [],
+  mutualsLoading = false,
+  mutualsError = null,
+  onRetryMutuals,
   onMentionPicked,
   disabled = false,
   ...rest
@@ -18,6 +23,7 @@ export default function MentionTextarea({
   const innerRef = useRef(null);
   const [caretPos, setCaretPos] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const isBlocked = disabled || Boolean(rest.readOnly);
 
   const setRefs = (node) => {
     innerRef.current = node;
@@ -25,10 +31,19 @@ export default function MentionTextarea({
     else if (textareaRef && typeof textareaRef === 'object') textareaRef.current = node;
   };
 
+  const trigger = useMemo(() => {
+    if (isBlocked || caretPos === null) return null;
+    return findMentionTrigger(value, caretPos);
+  }, [isBlocked, caretPos, value]);
+
   const mentionState = useMemo(() => {
-    if (disabled || caretPos === null) return null;
+    if (isBlocked || caretPos === null) return null;
     return findActiveMentionQuery(value, caretPos, mutuals);
-  }, [disabled, caretPos, value, mutuals]);
+  }, [isBlocked, caretPos, value, mutuals]);
+
+  const showLoading = Boolean(trigger) && mutualsLoading && mutuals.length === 0;
+  const showError = Boolean(trigger) && !mutualsLoading && Boolean(mutualsError) && mutuals.length === 0;
+  const showItems = Boolean(mentionState && mentionState.items.length > 0);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -76,6 +91,11 @@ export default function MentionTextarea({
         return;
       }
     }
+    if (e.key === 'Escape' && (showLoading || showError)) {
+      e.preventDefault();
+      setCaretPos(null);
+      return;
+    }
     onKeyDown?.(e);
   };
 
@@ -99,7 +119,39 @@ export default function MentionTextarea({
         {...rest}
       />
 
-      {mentionState && mentionState.items.length > 0 && (
+      {showLoading && (
+        <div className="soc-mention-menu" role="status" aria-live="polite">
+          <div className="soc-mention-header">Gợi ý gắn thẻ (Mutual)</div>
+          <div className="soc-mention-status">
+            <LoadingSpinner inline label="Đang tải danh sách Mutual…" />
+          </div>
+        </div>
+      )}
+
+      {showError && (
+        <div className="soc-mention-menu" role="alert">
+          <div className="soc-mention-header">Gợi ý gắn thẻ (Mutual)</div>
+          <div className="soc-mention-status soc-mention-status--error">
+            <span>{errorMessage(mutualsError, 'Không tải được danh sách Mutual.')}</span>
+            {onRetryMutuals && (
+              <Button
+                type="button"
+                variant="outline-primary"
+                size="sm"
+                className="soc-mention-retry"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onRetryMutuals();
+                }}
+              >
+                Thử lại
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showItems && (
         <div className="soc-mention-menu" role="listbox" aria-label="Gợi ý gắn thẻ người dùng Mutual">
           <div className="soc-mention-header">Gợi ý gắn thẻ (Mutual)</div>
           {mentionState.items.map((u, idx) => (

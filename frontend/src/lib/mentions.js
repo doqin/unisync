@@ -1,4 +1,4 @@
-// Tiện ích xử lý @mention trong bình luận (FR-SOC-03, FR-SOC-05): mã hóa token, tách liên kết hồ sơ, đặt caret và gợi ý Mutual.
+// Tiện ích xử lý @mention trong bài đăng và bình luận (FR-SOC-01, FR-SOC-03, FR-SOC-05): mã hóa token, tách liên kết hồ sơ, đặt caret và gợi ý Mutual.
 
 const MENTION_TOKEN_SOURCE = '@\\[([^\\]\\n]+)\\]\\(([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\)';
 const MAX_SUGGESTIONS = 6;
@@ -165,16 +165,26 @@ export function parseCommentSegments(content, fallbackUsers = []) {
   return segments;
 }
 
-/** Tìm truy vấn `@tên` đang gõ ngay trước con trỏ `caretPos` và lọc danh sách Mutual gợi ý. */
-export function findActiveMentionQuery(text, caretPos, mutuals = []) {
-  if (!Array.isArray(mutuals) || mutuals.length === 0 || typeof caretPos !== 'number') return null;
+/** Tìm truy vấn `@tên` đang gõ ngay trước con trỏ `caretPos` (không phụ thuộc danh sách Mutual). */
+export function findMentionTrigger(text, caretPos) {
+  if (typeof caretPos !== 'number') return null;
   const before = String(text ?? '').slice(0, caretPos);
   const match = /(?:^|[\s(])@([^@\n]{0,40})$/.exec(before);
   if (!match) return null;
 
-  const rawQuery = match[1];
   const atIndex = before.lastIndexOf('@');
   if (atIndex < 0) return null;
+
+  return { atIndex, endIndex: caretPos, query: match[1] };
+}
+
+/** Tìm truy vấn `@tên` đang gõ ngay trước con trỏ `caretPos` và lọc danh sách Mutual gợi ý. */
+export function findActiveMentionQuery(text, caretPos, mutuals = []) {
+  if (!Array.isArray(mutuals) || mutuals.length === 0) return null;
+  const trigger = findMentionTrigger(text, caretPos);
+  if (!trigger) return null;
+
+  const { atIndex, endIndex, query: rawQuery } = trigger;
 
   // Nếu sau `@` đã có đủ `<tên_mutual> ` ở đầu thì coi như đã gắn thẻ xong và đang gõ nội dung tiếp theo.
   const lowerRaw = rawQuery.toLowerCase();
@@ -188,5 +198,5 @@ export function findActiveMentionQuery(text, caretPos, mutuals = []) {
     .slice(0, MAX_SUGGESTIONS);
   if (!items.length) return null;
 
-  return { atIndex, endIndex: caretPos, query: rawQuery, items };
+  return { atIndex, endIndex, query: rawQuery, items };
 }

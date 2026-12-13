@@ -9,6 +9,7 @@ import LoadMore from './LoadMore.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import MentionTextarea from './MentionTextarea.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import useMentionUsers from '../hooks/useMentionUsers.js';
 import usePagedList from '../hooks/usePagedList.js';
 import { api } from '../lib/api.js';
 import { decodeMentions, encodeMentions, focusCaretAt } from '../lib/mentions.js';
@@ -116,9 +117,25 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
     [postId, sort],
   );
 
+  const commentAuthors = useMemo(() => {
+    const authors = [];
+    for (const c of list.items) {
+      const cid = c.author?.id ?? c.author_id;
+      if (cid && c.author?.full_name) authors.push({ id: cid, full_name: c.author.full_name });
+    }
+    return authors;
+  }, [list.items]);
+
   // Danh sách người dùng Mutual và người được gắn thẻ để gợi ý & gắn link hồ sơ cho @mention
-  const [mutuals, setMutuals] = useState([]);
-  const [extraMentions, setExtraMentions] = useState([]);
+  const {
+    mutuals,
+    loading: mutualsLoading,
+    error: mutualsError,
+    retry: retryMutuals,
+    knownUsers,
+    registerMention,
+    registerMentions,
+  } = useMentionUsers({ extraUsers: commentAuthors });
 
   // Form bình luận gốc ở đầu mục
   const [draft, setDraft] = useState('');
@@ -161,20 +178,6 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
   const menuBaseId = useId();
 
   useEffect(() => {
-    if (!user?.id) {
-      setMutuals([]);
-      return undefined;
-    }
-    let alive = true;
-    api('/follows/mutuals?limit=100')
-      .then((res) => {
-        if (alive && Array.isArray(res?.items)) setMutuals(res.items);
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [user?.id]);
-
-  useEffect(() => {
     if (replyTo && replyTextareaRef.current) {
       focusCaretAt(replyTextareaRef.current);
     }
@@ -194,22 +197,6 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
     setOpenPickerId(null);
     setReactErr('');
   }, [postId]);
-
-  const registerMention = (u) => {
-    if (!u?.id || !u?.full_name) return;
-    setExtraMentions((cur) => (cur.some((x) => x.id === u.id && x.full_name === u.full_name)
-      ? cur
-      : [...cur, { id: u.id, full_name: u.full_name }]));
-  };
-
-  const knownUsers = useMemo(() => {
-    const users = [...mutuals, ...extraMentions];
-    for (const c of list.items) {
-      const cid = c.author?.id ?? c.author_id;
-      if (cid && c.author?.full_name) users.push({ id: cid, full_name: c.author.full_name });
-    }
-    return users;
-  }, [mutuals, extraMentions, list.items]);
 
   const commentTree = useMemo(() => buildTwoLevelTree(list.items), [list.items]);
 
@@ -338,7 +325,7 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
 
   function startEditComment(comment) {
     const { text, mentions } = decodeMentions(comment.content);
-    for (const m of mentions) registerMention(m);
+    registerMentions(mentions);
     setEditingComment(comment);
     setEditContent(text);
     setEditErr('');
@@ -500,6 +487,9 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
                         className="soc-textarea-fixed"
                         value={replyDraft}
                         mutuals={mutuals}
+                        mutualsLoading={mutualsLoading}
+                        mutualsError={mutualsError}
+                        onRetryMutuals={retryMutuals}
                         onMentionPicked={registerMention}
                         onChange={(e) => { setReplyDraft(e.target.value); if (replyErr) setReplyErr(''); }}
                         onKeyDown={(e) => {
@@ -581,6 +571,9 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
                 className="soc-textarea-fixed"
                 value={draft}
                 mutuals={mutuals}
+                mutualsLoading={mutualsLoading}
+                mutualsError={mutualsError}
+                onRetryMutuals={retryMutuals}
                 onMentionPicked={registerMention}
                 onChange={(e) => { setDraft(e.target.value); if (submitErr) setSubmitErr(''); }}
                 onKeyDown={(e) => {
@@ -647,6 +640,9 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
               className="soc-textarea-fixed"
               value={editContent}
               mutuals={mutuals}
+              mutualsLoading={mutualsLoading}
+              mutualsError={mutualsError}
+              onRetryMutuals={retryMutuals}
               onMentionPicked={registerMention}
               onChange={(e) => { setEditContent(e.target.value); if (editErr) setEditErr(''); }}
               maxLength={MAX_COMMENT}

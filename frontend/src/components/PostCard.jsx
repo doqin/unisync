@@ -1,16 +1,19 @@
-// Thẻ hiển thị, sửa, xóa và thích bài đăng (FR-SOC-01, FR-SOC-04) – phụ trách: Đức Huy.
+// Thẻ hiển thị, sửa, xóa và thích bài đăng (FR-SOC-01, FR-SOC-04, FR-SOC-05) – phụ trách: Đức Huy.
 // Dùng chung cho Bảng tin (/home), Chi tiết bài đăng (/posts/:id) và Bảng tin nhóm.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Dropdown, Form, Modal } from 'react-bootstrap';
 import Avatar from './Avatar.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
+import MentionTextarea from './MentionTextarea.jsx';
 import ReactionPicker from './ReactionPicker.jsx';
 import UserBadge from './UserBadge.jsx';
 import { PostReactionsPopover } from './ReactionsPopover.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import useMentionUsers from '../hooks/useMentionUsers.js';
 import { api } from '../lib/api.js';
+import { decodeMentions, encodeMentions, focusCaretAt, parseCommentSegments } from '../lib/mentions.js';
 import {
   MAX_POST_IMAGES,
   POST_IMAGE_ACCEPT,
@@ -43,7 +46,17 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
   const authorName = post.author?.full_name || 'Sinh viên';
 
   const [showEditModal, setShowEditModal] = useState(false);
-  const [editContent, setEditContent] = useState(post.content);
+  const {
+    mutuals,
+    loading: mutualsLoading,
+    error: mutualsError,
+    retry: retryMutuals,
+    knownUsers,
+    registerMention,
+    registerMentions,
+    resetMentions,
+  } = useMentionUsers({ enabled: showEditModal });
+  const [editContent, setEditContent] = useState(() => decodeMentions(post.content).text);
   const [keptImages, setKeptImages] = useState(() => pairExistingImages(post));
   const [addedFiles, setAddedFiles] = useState([]); // [{ id, file, previewUrl }]
   const [editErr, setEditErr] = useState('');
@@ -60,11 +73,24 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
 
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
+  const editTextareaRef = useRef(null);
   const editFileRef = useRef(null);
   const addedFilesRef = useRef(addedFiles);
   const editTextareaId = useId();
   const editFileId = useId();
   const menuId = useId();
+
+  useEffect(() => {
+    if (showEditModal && editTextareaRef.current) {
+      focusCaretAt(editTextareaRef.current);
+    }
+  }, [showEditModal]);
+
+  const encodedEditLength = useMemo(
+    () => encodeMentions(editContent, knownUsers).length,
+    [editContent, knownUsers],
+  );
+  const isEditOverLimit = encodedEditLength > MAX_CONTENT;
 
   useEffect(() => {
     addedFilesRef.current = addedFiles;
@@ -80,7 +106,10 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
 
   function startEdit() {
     revokeList(addedFiles);
-    setEditContent(post.content);
+    const { text, mentions } = decodeMentions(post.content);
+    resetMentions();
+    registerMentions(mentions);
+    setEditContent(text);
     setKeptImages(pairExistingImages(post));
     setAddedFiles([]);
     setEditErr('');
@@ -93,6 +122,7 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
     if (editBusy) return;
     revokeList(addedFiles);
     setAddedFiles([]);
+    resetMentions();
     setEditErr('');
     setShowEditConfirm(false);
     setShowEditModal(false);
@@ -159,6 +189,11 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
       setEditErr('Nội dung bài đăng không được trống.');
       return;
     }
+    const encoded = encodeMentions(trimmed, knownUsers);
+    if (encoded.length > MAX_CONTENT) {
+      setEditErr(`Nội dung bài đăng tối đa ${MAX_CONTENT} ký tự (hiện tại ${encoded.length} ký tự sau khi tính thẻ gắn @mention).`);
+      return;
+    }
     setEditErr('');
     setShowEditModal(false);
     setShowEditConfirm(true);
@@ -170,6 +205,13 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
       setShowEditConfirm(false);
       setShowEditModal(true);
       setEditErr('Nội dung bài đăng không được trống.');
+      return;
+    }
+    const encoded = encodeMentions(trimmed, knownUsers);
+    if (encoded.length > MAX_CONTENT) {
+      setShowEditConfirm(false);
+      setShowEditModal(true);
+      setEditErr(`Nội dung bài đăng tối đa ${MAX_CONTENT} ký tự (hiện tại ${encoded.length} ký tự sau khi tính thẻ gắn @mention).`);
       return;
     }
 
@@ -189,7 +231,7 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
       }
 
       setEditStatus('Đang lưu thay đổi…');
-      const body = { content: trimmed };
+      const body = { content: encoded };
       if (Array.isArray(post.image_paths)) {
         body.image_urls = [...keptImages.map((x) => x.path), ...uploadedPaths];
       }
@@ -197,6 +239,7 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
       const updated = await api(`/posts/${post.id}`, { method: 'PATCH', body });
       revokeList(addedFiles);
       setAddedFiles([]);
+      resetMentions();
       setShowEditConfirm(false);
       setShowEditModal(false);
       onUpdated?.(updated, 'edit');
@@ -321,7 +364,17 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
           )}
         </div>
 
-        <p className="soc-post-content mb-3">{post.content}</p>
+        <p className="soc-post-content mb-3">
+          {parseCommentSegments(post.content).map((seg, idx) => (
+            seg.type === 'mention' ? (
+              <Link key={`${seg.userId}-${idx}`} to={`/u/${seg.userId}`} className="soc-mention-link">
+                @{seg.name}
+              </Link>
+            ) : (
+              seg.text
+            )
+          ))}
+        </p>
 
         {images.length > 0 && (
           <div className={gridClass}>
@@ -418,19 +471,29 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
         <Form onSubmit={requestSaveEdit} noValidate>
           <Modal.Body>
             <Form.Label htmlFor={editTextareaId} className="visually-hidden">Chỉnh sửa nội dung bài đăng</Form.Label>
-            <Form.Control
+            <MentionTextarea
+              textareaRef={editTextareaRef}
               id={editTextareaId}
-              as="textarea"
               rows={5}
               className="soc-textarea-fixed"
               value={editContent}
+              mutuals={mutuals}
+              mutualsLoading={mutualsLoading}
+              mutualsError={mutualsError}
+              onRetryMutuals={retryMutuals}
+              onMentionPicked={registerMention}
               onChange={(e) => { setEditContent(e.target.value); if (editErr) setEditErr(''); }}
-              maxLength={MAX_CONTENT}
+              placeholder="Chỉnh sửa nội dung bài đăng… (gõ @ để gắn thẻ Mutual)"
               disabled={editBusy}
             />
-            <div className="text-end small text-body-secondary mt-1">
-              {editContent.length}/{MAX_CONTENT}
+            <div className={`text-end small mt-1 ${isEditOverLimit ? 'text-danger fw-semibold' : 'text-body-secondary'}`}>
+              {encodedEditLength}/{MAX_CONTENT}
             </div>
+            {isEditOverLimit && (
+              <div className="small text-danger mt-1" role="alert">
+                Nội dung vượt quá giới hạn {MAX_CONTENT} ký tự (thừa {encodedEditLength - MAX_CONTENT} ký tự khi tính thẻ gắn @mention).
+              </div>
+            )}
 
             {Array.isArray(post.image_paths) && (
               <>
@@ -508,7 +571,7 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
             <Button type="button" variant="outline-secondary" disabled={editBusy} onClick={cancelEdit}>
               Hủy
             </Button>
-            <Button type="submit" disabled={editBusy || !editContent.trim()}>
+            <Button type="submit" disabled={editBusy || !editContent.trim() || isEditOverLimit}>
               Lưu thay đổi
             </Button>
           </Modal.Footer>

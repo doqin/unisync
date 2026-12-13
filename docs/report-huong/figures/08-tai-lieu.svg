@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="700" viewBox="0 0 1060 700">
+<defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#355574"/></marker></defs>
+<rect x="4" y="7" width="224" height="59" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="116" y="43.76" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">React</text>
+<path d="M 116 66 V696" fill="none" stroke="#355574" stroke-width="2.4"  stroke-dasharray="7 6"/>
+<rect x="278" y="7" width="224" height="59" rx="9" fill="#e3f5f2" stroke="#006e69" stroke-width="2"/>
+<text x="390" y="43.76" fill="#006e69" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Express</text>
+<path d="M 390 66 V696" fill="none" stroke="#355574" stroke-width="2.4"  stroke-dasharray="7 6"/>
+<rect x="552" y="7" width="224" height="59" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="664" y="43.76" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">PostgreSQL</text>
+<path d="M 664 66 V696" fill="none" stroke="#355574" stroke-width="2.4"  stroke-dasharray="7 6"/>
+<rect x="826" y="7" width="224" height="59" rx="9" fill="#eef4fa" stroke="#355574" stroke-width="2"/>
+<text x="938" y="43.76" fill="#18314d" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" font-size="22">Storage</text>
+<path d="M 938 66 V696" fill="none" stroke="#355574" stroke-width="2.4"  stroke-dasharray="7 6"/>
+<path d="M 116 122 H390" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="121" y="90" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="253" y="110.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Xin URL tải lên</text>
+<path d="M 390 188 H664" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="395" y="156" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="527" y="176.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Kiểm tra thành viên</text>
+<path d="M 390 254 H938" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="395" y="222" width="538" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="664" y="242.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Tạo URL ký sẵn</text>
+<path d="M 390 320 H116" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)" stroke-dasharray="7 6"/>
+<rect x="121" y="288" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="253" y="308.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Trả URL và đường dẫn</text>
+<path d="M 116 386 H938" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="121" y="354" width="812" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="527" y="374.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Tải tệp trực tiếp vào vùng lưu trữ riêng tư</text>
+<path d="M 116 452 H390" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="121" y="420" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="253" y="440.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Xác nhận hoàn tất</text>
+<path d="M 390 518 H938" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="395" y="486" width="538" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="664" y="506.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Đối chiếu tệp thực tế</text>
+<path d="M 390 584 H664" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)"/>
+<rect x="395" y="552" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="527" y="572.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Ghi thông tin tài liệu</text>
+<path d="M 390 650 H116" fill="none" stroke="#355574" stroke-width="2.4" marker-end="url(#end)" stroke-dasharray="7 6"/>
+<rect x="121" y="618" width="264" height="27" rx="0" fill="white" stroke="white" stroke-width="2"/>
+<text x="253" y="638.27" fill="#18314d" font-weight="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="19">Trả tài liệu đã tạo</text>
+</svg>

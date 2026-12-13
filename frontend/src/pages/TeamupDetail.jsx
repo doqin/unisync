@@ -7,6 +7,7 @@ import AsyncState from '../components/AsyncState.jsx';
 import BackButton from '../components/BackButton.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import TeamupCard from '../components/TeamupCard.jsx';
+import TeamupRequests from '../components/TeamupRequests.jsx';
 import TeamupForm from '../components/TeamupForm.jsx';
 
 export default function TeamupDetail() {
@@ -60,6 +61,7 @@ export default function TeamupDetail() {
             </div>
           )}
         </TeamupCard>}
+        {post?.is_member && <TeamupRequests post={post} owner={post.author_id === user.id} onChanged={reload} />}
       </AsyncState>
       {action === 'edit' && <TeamupForm post={post} onHide={() => setAction('')} onSaved={reload} />}
       <Modal className="teamup-controls" centered show={deleting || action === 'close'} onHide={() => !busy && setAction('')}

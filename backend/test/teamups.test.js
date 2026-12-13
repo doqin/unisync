@@ -97,3 +97,19 @@ test('SQL conflicts surface as 409', async (t) => {
   const { send } = await fixture(t, { rpc: () => ({ error: { code: 'PT409', message: 'Đã đủ' } }) });
   assert.equal((await send('PATCH', id, { slots: 1 })).status, 409);
 });
+
+test('requests: only the owner reviews, members apply, self-apply and forged requests fail', async (t) => {
+  const owner = await fixture(t);
+  const applicant = await fixture(t, { author: other });
+  const path = id + '/requests';
+  const item = path + '/' + randomUUID();
+  assert.equal((await owner.send('POST', path, {})).status, 403);
+  assert.equal((await applicant.send('POST', path, { message: 'x'.repeat(501) })).status, 400);
+  assert.equal((await applicant.send('POST', path, { message: ' Xin vào ' })).status, 201);
+  assert.equal(applicant.calls[0].args.p_message, 'Xin vào');
+  assert.equal((await applicant.send('GET', path)).status, 403);
+  assert.equal((await applicant.send('PATCH', item, { status: 'accepted' })).status, 403);
+  assert.equal((await applicant.send('PATCH', item, { status: 'cancelled' })).status, 200);
+  assert.equal((await owner.send('PATCH', item, { status: 'declined' })).status, 200);
+  assert.equal((await owner.send('PATCH', item, { status: 'pending' })).status, 400);
+});

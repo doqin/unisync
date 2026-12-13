@@ -38,7 +38,7 @@ async function fixture(t, { role = 'student', member = 'approved', type = 'cours
     req.user = { id: user };
     req.profile = { id: user, role };
     next();
-  }, createTeamupsRouter({ db: () => sb }), errorHandler);
+  }, createTeamupsRouter({ db: () => sb, notify: async () => {} }), errorHandler);
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });

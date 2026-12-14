@@ -44,6 +44,10 @@
   --bs-btn-active-bg: var(--us-primary-hover); --bs-btn-active-border-color: var(--us-primary-hover);
   --bs-btn-disabled-color: var(--us-primary); --bs-btn-disabled-border-color: var(--us-primary);
 }
+/* Như trên: chữ #6c757d của nút viền xám cũng không đạt AA, cả trên nền tối. */
+.btn-outline-secondary {
+  --bs-btn-color: var(--us-text-muted); --bs-btn-disabled-color: var(--us-text-muted);
+}
 
 /* ---------- Bố cục ---------- */
 html, body, #root { height: 100%; }

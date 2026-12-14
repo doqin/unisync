@@ -304,7 +304,8 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
       <Card body className="soc-post-card mb-3">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
           <div className="d-flex align-items-center gap-2 gap-sm-3" style={{ minWidth: 0 }}>
-            <Link to={`/u/${authorId}`} className="text-decoration-none flex-shrink-0">
+            {/* Ảnh đại diện trùng link với tên ngay cạnh: ẩn khỏi trình đọc màn hình và phím Tab để không có link trống. */}
+            <Link to={`/u/${authorId}`} className="text-decoration-none flex-shrink-0" aria-hidden="true" tabIndex={-1}>
               <Avatar src={post.author?.avatar_url} name={authorName} size={42} className="soc-post-avatar" decorative />
             </Link>
             <div style={{ minWidth: 0 }}>

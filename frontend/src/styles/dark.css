@@ -136,6 +136,7 @@
 [data-bs-theme="dark"] .lib-file-chip .lib-btn-remove { background: #222632; color: var(--us-text-muted); }
 [data-bs-theme="dark"] .lib-file-chip .lib-btn-remove:hover:not(:disabled) { background: #3a1620; color: #f87171; }
 [data-bs-theme="dark"] .lib-recent-x { color: #7b8394; }
+[data-bs-theme="dark"] .lib-card-rating { color: #f59f00; }
 [data-bs-theme="dark"] .lib-recent-x:hover { color: var(--us-text); }
 [data-bs-theme="dark"] .lib-report-head-icon { background: #3a1620; color: #fb7185; }
 [data-bs-theme="dark"] .lib-report-modal .lib-report-label,

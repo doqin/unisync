@@ -19,6 +19,7 @@ import DocumentNew from './pages/DocumentNew.jsx';
 import DocumentDetail from './pages/DocumentDetail.jsx';
 import Study from './pages/Study.jsx';
 import StudyStats from './pages/StudyStats.jsx';
+import StudyLeaderboard from './pages/StudyLeaderboard.jsx';
 import Teamups from './pages/Teamups.jsx';
 import TeamupDetail from './pages/TeamupDetail.jsx';
 import Notifications from './pages/Notifications.jsx';
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/library/:id" element={<DocumentDetail />} />
           <Route path="/study" element={<Study />} />
           <Route path="/study/stats" element={<StudyStats />} />
+          <Route path="/study/leaderboard" element={<StudyLeaderboard />} />
           <Route path="/teamups" element={<Teamups />} />
           <Route path="/teamups/:id" element={<TeamupDetail />} />
           <Route path="/notifications" element={<Notifications />} />

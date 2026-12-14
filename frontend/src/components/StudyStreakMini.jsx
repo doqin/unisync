@@ -1,14 +1,19 @@
-// Thẻ streak gọn ở trang Tập trung, dẫn sang thống kê (FR-STU-05) – phụ trách: Minh Trọng.
+// Thẻ streak và mục tiêu hôm nay ở trang Tập trung, dẫn sang thống kê (FR-STU-05, FR-STU-08) – phụ trách: Minh Trọng.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Card, Placeholder } from 'react-bootstrap';
 import Icon from './Icon.jsx';
+import StudyGoalBar from './StudyGoalBar.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { usePomodoro } from '../context/PomodoroContext.jsx';
 import { api } from '../lib/api.js';
 
-export default function StudyStreakMini() {
+/** @param {{ onSetGoal?: () => void }} props */
+export default function StudyStreakMini({ onSetGoal }) {
   const { savedCount } = usePomodoro().sync;
-  const [streak, setStreak] = useState(null);
+  const goal = useAuth().profile?.study_daily_goal ?? null;
+  const [stats, setStats] = useState(null);
+  const streak = stats?.streak;
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -17,7 +22,7 @@ export default function StudyStreakMini() {
     let alive = true;
     setError(false);
     api('/study/stats')
-      .then((data) => alive && setStreak(data.streak))
+      .then((data) => alive && setStats(data))
       .catch(() => alive && setError(true));
     return () => { alive = false; };
   }, [savedCount, reloadKey]);
@@ -50,6 +55,12 @@ export default function StudyStreakMini() {
           <p className="small text-body-secondary mb-0">Chuỗi học tập liên tục (UTC+7)</p>
         </div>
       </div>
+      {stats && goal && <StudyGoalBar minutes={stats.today.minutes} goal={goal} className="study-streak-mini-goal" />}
+      {stats && !goal && onSetGoal && (
+        <Button variant="link" className="study-streak-mini-goal-cta" onClick={onSetGoal}>
+          <Icon name="target" size={18} /> Đặt mục tiêu học mỗi ngày
+        </Button>
+      )}
       <Link to="/study/stats" className="study-streak-mini-link">
         Xem chi tiết thống kê & biểu đồ <Icon name="arrowRight" size={18} />
       </Link>

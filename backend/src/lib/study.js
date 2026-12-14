@@ -27,6 +27,31 @@ export function sessionId(userId, startedAtMs) {
 /** Số thứ tự ngày theo giờ Việt Nam (0 = 01/01/1970, thứ Năm). */
 export const vnDay = (ms) => Math.floor((ms + VN_OFFSET) / DAY);
 
+/** Ngày đầu kỳ hiện tại theo giờ Việt Nam: tuần bắt đầu từ thứ Hai, tháng theo lịch. */
+function firstDayOf(period, now) {
+  const today = vnDay(now);
+  if (period === 'week') return today - ((today + 3) % 7);
+  if (period === 'month') return today - (new Date(now + VN_OFFSET).getUTCDate() - 1);
+  return today;
+}
+
+/** Thời điểm (ms) bắt đầu kỳ hiện tại: 00:00 giờ Việt Nam của ngày đầu kỳ. */
+export const periodStart = (period, now) => firstDayOf(period, now) * DAY - VN_OFFSET;
+
+/**
+ * Xếp hạng theo số phút, nhiều trước. Bằng phút thì cùng hạng (1, 1, 3) và xếp theo tên cho ổn định.
+ * @param {{ user_id: string, minutes: number, sessions: number, full_name?: string }[]} rows
+ */
+export function rankLeaderboard(rows) {
+  const sorted = [...rows].sort((a, b) => b.minutes - a.minutes
+    || (a.full_name ?? '').localeCompare(b.full_name ?? '', 'vi') || a.user_id.localeCompare(b.user_id));
+  let rank = 0;
+  return sorted.map((row, i) => {
+    if (i === 0 || row.minutes !== sorted[i - 1].minutes) rank = i + 1;
+    return { ...row, rank };
+  });
+}
+
 /** Hôm nay chưa học thì streak tính đến hôm qua vẫn còn: ngày hôm nay chưa bị bỏ lỡ. */
 function computeStreak(days, today) {
   let longest = 0;
@@ -61,11 +86,7 @@ function sortLabels(byKey) {
  */
 export function computeStats(sessions, now) {
   const today = vnDay(now);
-  const firstDay = {
-    today,
-    week: today - ((today + 3) % 7),
-    month: today - (new Date(now + VN_OFFSET).getUTCDate() - 1),
-  };
+  const firstDay = { today, week: firstDayOf('week', now), month: firstDayOf('month', now) };
   const totals = Object.fromEntries(Object.keys(firstDay).map((period) => [period, { minutes: 0, sessions: 0 }]));
   const days = new Map(); // ngày → { minutes, sessions, labels: Map<khóa, { label, minutes }> }
 

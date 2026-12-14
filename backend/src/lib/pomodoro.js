@@ -10,6 +10,9 @@ const int = (label, min, max) => {
 /** Thời lượng một phiên tập trung: dùng cho cả cài đặt và phiên đã hoàn thành (FR-STU-04). */
 export const focusMinutes = int('Thời gian tập trung', 1, 180);
 
+/** Mục tiêu học mỗi ngày (FR-STU-08), cột `profiles.study_daily_goal`; khớp GOAL_LIMITS ở frontend/src/lib/studyStats.js. */
+export const dailyGoalMinutes = int('Mục tiêu mỗi ngày (phút)', 5, 720);
+
 // Ghi đè cả cột jsonb nên bắt buộc đủ 4 trường; trường lạ bị từ chối.
 export const pomodoroSettingsSchema = z.strictObject({
   focus: focusMinutes,

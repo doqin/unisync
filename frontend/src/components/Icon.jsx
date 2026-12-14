@@ -38,7 +38,14 @@ const PATHS = {
   shrink: <><path d="M9 4v5H4" /><path d="M15 4v5h5" /><path d="M9 20v-5H4" /><path d="M15 20v-5h5" /></>,
   tag: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
   arrowRight: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
-  flame: <path d="M12 2.5c.6 3.2 2.1 5 3.8 6.7 1.5 1.5 2.7 3.3 2.7 5.8a6.5 6.5 0 0 1-13 0c0-2 .8-3.6 2-4.8.3 1.7 1.1 2.8 2.4 3.3-.6-3.9.1-7.8 2.1-11z" />,
+  target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+  trophy: (
+    <>
+      <path d="M8 21h8" /><path d="M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+      <path d="M17 6h2.5a1.5 1.5 0 0 1 0 3c-.6 1.6-1.7 2.6-3 3" /><path d="M7 6H4.5a1.5 1.5 0 0 0 0 3c.6 1.6 1.7 2.6 3 3" />
+    </>
+  ),
+  flame:<path d="M12 2.5c.6 3.2 2.1 5 3.8 6.7 1.5 1.5 2.7 3.3 2.7 5.8a6.5 6.5 0 0 1-13 0c0-2 .8-3.6 2-4.8.3 1.7 1.1 2.8 2.4 3.3-.6-3.9.1-7.8 2.1-11z" />,
 };
 
 /** @param {{ name: keyof typeof PATHS, size?: number, className?: string }} props */

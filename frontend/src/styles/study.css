@@ -280,3 +280,47 @@
 /* ---------- Báo khi hết phiên ---------- */
 /* Công tắc của Bootstrap dùng màu xanh cố định, không theo --bs-primary. */
 .study-alerts .form-check-input:checked { background-color: var(--us-primary); border-color: var(--us-primary); }
+
+/* ---------- Mục tiêu mỗi ngày (FR-STU-08) ---------- */
+.study-goal-label { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; }
+.study-goal-bar { height: 0.625rem; border-radius: 999px; background: var(--us-border); }
+.study-goal-bar .progress-bar { background: var(--us-primary); border-radius: 999px; }
+.study-goal.is-done .study-goal-bar .progress-bar { background: #16a34a; }
+.study-goal.is-done .study-goal-label { color: #146c43; }
+.study-goal-input { max-width: 12rem; }
+.study-streak-mini-goal-cta {
+  display: inline-flex; align-items: center; gap: 0.375rem; justify-self: start; padding: 0; font-weight: 600;
+}
+
+/* ---------- Bảng xếp hạng (FR-STU-09) ---------- */
+.study-board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.study-board-card .form-select { max-width: 32rem; }
+.study-board { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+.study-board-row {
+  display: grid; grid-template-columns: 2.25rem auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem;
+  padding: 0.5rem 0.75rem; border-radius: 0.75rem;
+}
+.study-board-row.is-me { background: var(--us-primary-subtle); }
+.study-board-rank {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  font-weight: 700; color: var(--us-text-muted); font-variant-numeric: tabular-nums;
+}
+.study-board-rank.is-top-1 { background: #fef3c7; color: #92400e; }
+.study-board-rank.is-top-2 { background: #e5e7eb; color: #374151; }
+.study-board-rank.is-top-3 { background: #fde4cf; color: #9a3412; }
+.study-board-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; }
+.study-board-me {
+  padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--us-surface);
+  font-size: 0.75rem; font-weight: 600; color: var(--us-primary-active);
+}
+.study-board-time { display: grid; justify-items: end; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.study-board-mine { margin-top: 0.75rem; padding: 0.75rem; border-radius: 0.75rem; background: var(--us-bg); }
+@media (max-width: 575.98px) {
+  .study-board-row { gap: 0.5rem; padding-inline: 0.5rem; }
+}
+@media (max-width: 399.98px) {
+  .study-tabs { column-gap: 1rem; }
+  .study-tab svg { display: none; }
+  .study-board-row { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
+  .study-board-avatar { display: none !important; }
+}

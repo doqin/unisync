@@ -17,11 +17,9 @@ const PATHS = {
   bell: <><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></>,
   arrowUp: <><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>,
   user: <><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>,
-  // Thành công / lỗi (toast, thông báo) và nút đóng / xoá.
   check: <><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></>,
   alert: <><circle cx="12" cy="12" r="10" /><path d="M12 7v6" /><path d="M12 17h.01" /></>,
   close: <><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>,
-  // Mũi tên mở/đóng, dấu tích không có vòng tròn (đặt trong ô đã có nền) và ngọn lửa (streak).
   chevronDown: <path d="m6 9 6 6 6-6" />,
   tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   play: <path d="M7 4.5v15l12-7.5z" />,

@@ -252,7 +252,7 @@ body { background: var(--us-bg); color: var(--us-text); }
 .landing-cta { background: var(--us-primary); color: #fff; }
 .landing-cta .btn-light { color: var(--us-primary-active); font-weight: 600; }
 
-/* Chồng poster ở hero (bố cục theo bhtcnpm.com): thẻ trước 370×420 bên trái, mỗi lớp sau nhỏ dần
+/* Chồng poster ở hero: thẻ trước 370×420 bên trái, mỗi lớp sau nhỏ dần
    (85% → 71% → 55%), lệch sang phải và nghiêng thêm 6°, xoay quanh tâm nên tâm các thẻ gần như
    cùng một đường ngang. data-d = độ sâu (0 là thẻ trước; từ 3 trở đi xếp chung một chỗ).
    Lớp phủ màu nền 30/50/70%, rê chuột vào thẻ sau thì hiện rõ. */

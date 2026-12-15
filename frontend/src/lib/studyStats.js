@@ -43,6 +43,23 @@ export function weekComparison(daily) {
   };
 }
 
+/** Mục tiêu học mỗi ngày (FR-STU-08), tính bằng phút; khớp với backend/src/lib/pomodoro.js. */
+export const GOAL_LIMITS = [5, 720];
+export const GOAL_PRESETS = [30, 60, 90, 120];
+
+export const isValidGoal = (value) => Number.isInteger(value) && value >= GOAL_LIMITS[0] && value <= GOAL_LIMITS[1];
+
+/** Tiến độ hôm nay: `percent` từ 0 đến 100 (vượt mục tiêu vẫn là 100), `left` là số phút còn thiếu. */
+export function goalProgress(minutes, goal) {
+  return { percent: Math.min(100, Math.round((minutes / goal) * 100)), left: Math.max(0, goal - minutes), done: minutes >= goal };
+}
+
+/** Số ngày đạt mục tiêu trong tuần này (tính cả hôm nay) và số ngày đã qua của tuần. */
+export function weekGoalDays(daily, goal) {
+  const elapsed = daysIntoWeek(daily);
+  return { met: daily.slice(-elapsed).filter((d) => d.minutes >= goal).length, elapsed };
+}
+
 /** Ngày học nhiều nhất (bằng nhau thì lấy ngày gần nhất); null nếu không có ngày nào học. */
 export function busiestDay(days) {
   return days.reduce((top, d) => (d.minutes >= (top?.minutes ?? 1) ? d : top), null);

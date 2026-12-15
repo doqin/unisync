@@ -1,4 +1,4 @@
-// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro, nhãn phiên, cài đặt và báo hết phiên (FR-STU-01..04, 07).
+// Góc học tập – phụ trách: Minh Trọng. Đồng hồ Pomodoro, nhãn phiên, cài đặt, báo hết phiên và mục tiêu mỗi ngày (FR-STU-01..04, 07, 08).
 import { useCallback, useEffect, useState } from 'react';
 import { Container, Modal } from 'react-bootstrap';
 import ErrorAlert from '../components/ErrorAlert.jsx';
@@ -6,6 +6,7 @@ import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import PomodoroSettings from '../components/PomodoroSettings.jsx';
 import PomodoroTimer from '../components/PomodoroTimer.jsx';
 import StudyAlertSettings from '../components/StudyAlertSettings.jsx';
+import StudyGoalSettings from '../components/StudyGoalSettings.jsx';
 import StudyStreakMini from '../components/StudyStreakMini.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import StudyTabs from '../components/StudyTabs.jsx';
@@ -47,7 +48,7 @@ export default function Study() {
       {(settingsReady || error) && (
         <div className="study-column">
           <PomodoroTimer key={prefsVersion} onOpenSettings={() => setShowSettings(true)} settingsDisabled={!settingsReady} />
-          <StudyStreakMini />
+          <StudyStreakMini onSetGoal={() => setShowSettings(true)} />
         </div>
       )}
 
@@ -56,6 +57,7 @@ export default function Study() {
           <Modal.Title as="h2" className="h5">Cài đặt</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {settingsReady && <StudyGoalSettings className="study-modal-section mb-4" />}
           {settingsReady && <PomodoroSettings settings={timer.settings} className="study-modal-section mb-4" />}
           <StudyAlertSettings className="study-modal-section" />
         </Modal.Body>

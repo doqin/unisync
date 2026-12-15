@@ -1,4 +1,4 @@
-// Thống kê học tập (FR-STU-05, FR-STU-06) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
+// Thống kê học tập (FR-STU-05, FR-STU-06, FR-STU-08) – phụ trách: Minh Trọng. Server tính mọi số liệu theo giờ Việt Nam.
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Col, Container, Row } from 'react-bootstrap';
@@ -6,6 +6,7 @@ import AsyncState from '../components/AsyncState.jsx';
 import Icon from '../components/Icon.jsx';
 import StudyBadge from '../components/StudyBadge.jsx';
 import StudyChart from '../components/StudyChart.jsx';
+import StudyGoalCard from '../components/StudyGoalCard.jsx';
 import StudyStreakCard from '../components/StudyStreakCard.jsx';
 import StudySyncAlert from '../components/StudySyncAlert.jsx';
 import StudyTabs from '../components/StudyTabs.jsx';
@@ -96,6 +97,7 @@ export default function StudyStats() {
         {stats && (
           <>
             <StudyStreakCard streak={stats.streak} daily={stats.daily} />
+            <StudyGoalCard daily={stats.daily} />
             {!stats.streak.today_done && stats.badges.some((b) => b.track === 'streak' && b.earned) && (
               <Alert variant="warning" className="mb-4">Học một phiên hôm nay để không mất huy hiệu streak. Bỏ lỡ cả ngày hôm nay, huy hiệu sẽ biến mất.</Alert>
             )}

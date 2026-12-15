@@ -1,8 +1,10 @@
-// Kiểm thử phần tính toán của trang thống kê học tập (FR-STU-05).
+// Kiểm thử phần tính toán của trang thống kê học tập (FR-STU-05, FR-STU-08).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatFullDay, formatShortDay } from '../src/lib/studyChart.js';
-import { busiestDay, currentWeek, weekComparison } from '../src/lib/studyStats.js';
+import {
+  busiestDay, currentWeek, goalProgress, isValidGoal, weekComparison, weekGoalDays,
+} from '../src/lib/studyStats.js';
 
 const DAY = 24 * 60 * 60_000;
 
@@ -66,4 +68,20 @@ test('ngày rút gọn: đúng thứ cả tuần, khớp với ngày đầy đ�
     ['T2, 07/12', 'T3, 08/12', 'T4, 09/12', 'T5, 10/12', 'T6, 11/12', 'T7, 12/12', 'CN, 13/12']);
   assert.match(formatFullDay('2026-12-09'), /^Thứ Tư/);
   assert.equal(formatShortDay('2027-01-01'), 'T6, 01/01');
+});
+
+test('mục tiêu: chỉ nhận số nguyên từ 5 đến 720 phút', () => {
+  for (const ok of [5, 60, 720]) assert.ok(isValidGoal(ok), String(ok));
+  for (const bad of [4, 721, 30.5, NaN, '60', null]) assert.ok(!isValidGoal(bad), String(bad));
+});
+
+test('mục tiêu: tiến độ hôm nay không vượt 100%, còn thiếu không âm', () => {
+  assert.deepEqual(goalProgress(0, 60), { percent: 0, left: 60, done: false });
+  assert.deepEqual(goalProgress(25, 60), { percent: 42, left: 35, done: false });
+  assert.deepEqual(goalProgress(90, 60), { percent: 100, left: 0, done: true });
+});
+
+test('mục tiêu: số ngày đạt trong tuần này, không tính tuần trước', () => {
+  const daily = makeDaily('2026-12-09', { '2026-12-06': 120, '2026-12-07': 60, '2026-12-08': 59, '2026-12-09': 75 });
+  assert.deepEqual(weekGoalDays(daily, 60), { met: 2, elapsed: 3 });
 });

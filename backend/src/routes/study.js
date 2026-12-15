@@ -3,10 +3,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
-import { HttpError, badRequest } from '../lib/errors.js';
+import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.js';
 import { BADGES, badgeProgress, earnedKeys } from '../lib/badges.js';
-import { focusMinutes, pomodoroSettingsSchema } from '../lib/pomodoro.js';
-import { MAX_CLOCK_SKEW_MS, MAX_SESSION_AGE_MS, computeStats, sessionId } from '../lib/study.js';
+import { canAccessGroup, isApprovedMember } from '../lib/permissions.js';
+import { signAvatars } from '../lib/posts.js';
+import { dailyGoalMinutes, focusMinutes, pomodoroSettingsSchema } from '../lib/pomodoro.js';
+import {
+  MAX_CLOCK_SKEW_MS, MAX_SESSION_AGE_MS, computeStats, periodStart, rankLeaderboard, sessionId,
+} from '../lib/study.js';
 import { validate } from '../middleware/validate.js';
 
 const sessionSchema = z.strictObject({
@@ -14,6 +18,19 @@ const sessionSchema = z.strictObject({
   duration_minutes: focusMinutes,
   label: z.string().trim().max(100, 'Nhãn tối đa 100 ký tự').nullish().transform((v) => v || null),
 });
+
+const goalSchema = z.strictObject({ minutes: dailyGoalMinutes.nullable() });
+
+const leaderboardQuery = z.object({
+  group_id: z.uuid('Nhóm không hợp lệ'),
+  period: z.enum(['week', 'month']).default('week'),
+});
+
+const LEADERBOARD_LIMIT = 50;
+
+/** CSDL chưa áp migration 0020 (thiếu cột hoặc hàm): báo tạm thời chưa dùng được thay cho lỗi 500. */
+const isMissingSchema = (error) => ['PGRST202', 'PGRST204', '42883', '42703'].includes(error?.code);
+const notReady = (what) => new HttpError(503, `${what} chưa sẵn sàng. Vui lòng thử lại sau.`);
 
 /** Đọc mọi phiên của một người. Xếp cũ → mới để phiên vừa thêm không làm lệch các trang đã đọc. */
 async function loadSessions(sb, userId) {
@@ -44,6 +61,19 @@ export function createStudyRouter({ db = supabaseAdmin, now = Date.now } = {}) {
         .eq('id', req.user.id).select('pomodoro_settings').single();
       if (error) throw error;
       res.json(data.pomodoro_settings);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-STU-08: đặt mục tiêu số phút học mỗi ngày; `minutes: null` để bỏ mục tiêu → 200 { minutes }.
+  r.put('/goal', validate({ body: goalSchema }), async (req, res, next) => {
+    try {
+      const { data, error } = await db().from('profiles').update({ study_daily_goal: req.body.minutes })
+        .eq('id', req.user.id).select('study_daily_goal').single();
+      if (isMissingSchema(error)) throw notReady('Mục tiêu học');
+      if (error) throw error;
+      res.json({ minutes: data.study_daily_goal });
     } catch (e) {
       next(e);
     }
@@ -96,6 +126,70 @@ export function createStudyRouter({ db = supabaseAdmin, now = Date.now } = {}) {
         badges: BADGES.map((b) => ({
           key: b.key, track: b.track, tier: b.tier, label: b.label, description: b.description, threshold: b.threshold, earned: have.has(b.key),
         })),
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-STU-09: bảng xếp hạng thời gian học trong nhóm, kỳ hiện tại (tuần từ thứ Hai hoặc tháng, giờ Việt Nam).
+  //   ?group_id=<uuid>&period=week|month → { period, since, items: [{ rank, user: { id, full_name, avatar_url },
+  //   minutes, sessions }] (tối đa 50, chỉ người có học), me: { rank, minutes, sessions } | null, total }.
+  //   Chỉ thành viên đã duyệt của nhóm (hoặc Admin) xem được; `me` là null với Admin không ở trong nhóm.
+  r.get('/leaderboard', validate({ query: leaderboardQuery }), async (req, res, next) => {
+    try {
+      const { group_id: groupId, period } = leaderboardQuery.parse(req.query);
+      const sb = db();
+      const [{ data: group, error: gErr }, { data: membership, error: mErr }] = await Promise.all([
+        sb.from('groups').select('id').eq('id', groupId).maybeSingle(),
+        sb.from('group_members').select('status, role').eq('group_id', groupId).eq('user_id', req.user.id).maybeSingle(),
+      ]);
+      if (gErr) throw gErr;
+      if (mErr) throw mErr;
+      if (!group) throw notFound('Không tìm thấy nhóm');
+      if (!canAccessGroup(req.profile, membership)) throw forbidden('Tham gia nhóm để xem bảng xếp hạng');
+
+      const current = now();
+      const since = periodStart(period, current);
+      const { data: rows, error } = await sb.rpc('study_leaderboard', {
+        p_group: groupId,
+        p_since: new Date(since).toISOString(),
+        p_until: new Date(current + MAX_CLOCK_SKEW_MS).toISOString(),
+      });
+      if (isMissingSchema(error)) throw notReady('Bảng xếp hạng');
+      if (error) throw error;
+
+      const totals = (rows ?? []).map((row) => ({
+        user_id: row.user_id, minutes: Number(row.minutes), sessions: Number(row.sessions),
+      }));
+      let profiles = [];
+      if (totals.length) {
+        const { data, error: pErr } = await sb.from('profiles').select('id, full_name, avatar_url')
+          .in('id', totals.map((t) => t.user_id));
+        if (pErr) throw pErr;
+        profiles = await signAvatars(sb, data ?? []);
+      }
+      const byId = new Map(profiles.map((p) => [p.id, p]));
+
+      const ranked = rankLeaderboard(totals.map((t) => ({ ...t, full_name: byId.get(t.user_id)?.full_name })));
+      const mine = ranked.find((row) => row.user_id === req.user.id);
+      res.json({
+        period,
+        since: new Date(since).toISOString(),
+        items: ranked.slice(0, LEADERBOARD_LIMIT).map((row) => ({
+          rank: row.rank,
+          user: {
+            id: row.user_id,
+            full_name: row.full_name ?? 'Người dùng',
+            avatar_url: byId.get(row.user_id)?.avatar_url ?? null,
+          },
+          minutes: row.minutes,
+          sessions: row.sessions,
+        })),
+        me: isApprovedMember(membership)
+          ? { rank: mine?.rank ?? null, minutes: mine?.minutes ?? 0, sessions: mine?.sessions ?? 0 }
+          : null,
+        total: ranked.length,
       });
     } catch (e) {
       next(e);

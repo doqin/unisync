@@ -158,3 +158,8 @@
 [data-bs-theme="dark"] .library-page .lib-favorite-on:hover:not(:disabled) { color: #fb7185; border-color: #7f2a3d; background: #3a1620; }
 [data-bs-theme="dark"] .lib-related { border-color: var(--us-border); }
 [data-bs-theme="dark"] .lib-related:hover { border-color: #4f46e5; background: #1f2230; }
+[data-bs-theme="dark"] .study-goal.is-done .study-goal-bar .progress-bar { background: #22c55e; }
+[data-bs-theme="dark"] .study-goal.is-done .study-goal-label { color: #4ade80; }
+[data-bs-theme="dark"] .study-board-rank.is-top-1 { background: #3d2e0a; color: #fcd34d; }
+[data-bs-theme="dark"] .study-board-rank.is-top-2 { background: #2b303b; color: #d1d5db; }
+[data-bs-theme="dark"] .study-board-rank.is-top-3 { background: #3b1f10; color: #fdba74; }

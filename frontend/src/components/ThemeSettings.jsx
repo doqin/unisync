@@ -17,7 +17,8 @@ export default function ThemeSettings() {
         Lựa chọn này chỉ lưu trên trình duyệt này.
         {mode === 'system' && <> Hiện đang dùng giao diện {resolved === 'dark' ? 'tối' : 'sáng'}.</>}
       </p>
-      <Form role="radiogroup" aria-label="Chủ đề giao diện">
+      <fieldset>
+        <legend className="visually-hidden">Chủ đề giao diện</legend>
         {OPTIONS.map(([value, label, hint]) => (
           <Form.Check
             key={value}
@@ -30,7 +31,7 @@ export default function ThemeSettings() {
             label={<><span className="fw-semibold">{label}</span><span className="d-block small text-body-secondary">{hint}</span></>}
           />
         ))}
-      </Form>
+      </fieldset>
     </Card>
   );
 }

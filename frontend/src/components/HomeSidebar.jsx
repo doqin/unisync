@@ -114,7 +114,8 @@ export default function HomeSidebar({ suggestions, onToast }) {
         <div className="soc-side-band" aria-hidden="true" />
         <Card.Body className="pt-0">
           <div className="soc-side-profile-top">
-            <Link to={userId ? `/u/${userId}` : '/settings'} className="text-decoration-none">
+            {/* Trùng link với tên ngay bên dưới: ẩn khỏi trình đọc màn hình và phím Tab để không có link trống. */}
+            <Link to={userId ? `/u/${userId}` : '/settings'} className="text-decoration-none" aria-hidden="true" tabIndex={-1}>
               <Avatar src={profile?.avatar_url} name={displayName} size={56} className="soc-side-avatar" decorative />
             </Link>
           </div>

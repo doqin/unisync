@@ -96,7 +96,6 @@ export function advance(state, now) {
   return next;
 }
 
-/** Bắt đầu hoặc tiếp tục. */
 export function start(state, now) {
   return state.status === 'running' ? state : run(state, now);
 }

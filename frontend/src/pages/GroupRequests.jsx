@@ -137,6 +137,7 @@ export default function GroupRequests() {
 
       {isBlockedError ? (
         <Card body className="grp-hero-card">
+          <h1 className="visually-hidden">Yêu cầu tham gia</h1>
           <ErrorAlert
             error={error}
             title={error.status === 403 ? 'Bạn không có quyền quản lý yêu cầu nhóm này' : 'Không tìm thấy nhóm'}

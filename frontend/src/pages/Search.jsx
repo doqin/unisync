@@ -113,7 +113,6 @@ export default function Search() {
   const toastTimer = useRef(null);
   const inputRef = useRef(null);
 
-  // Đổi URL khi người dùng ngừng gõ ~300ms.
   useEffect(() => {
     const t = setTimeout(() => {
       const v = draft.trim();

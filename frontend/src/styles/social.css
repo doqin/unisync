@@ -161,7 +161,7 @@
 .soc-action-btn.is-liked {
   background: #fff1f2;
   border-color: #fecdd3;
-  color: #e11d48;
+  color: #be123c;
 }
 
 .soc-action-btn.is-liked:hover,
@@ -303,7 +303,7 @@
 }
 
 .soc-cmt-action-btn.is-like { color: #2563eb; }
-.soc-cmt-action-btn.is-love { color: #e11d48; }
+.soc-cmt-action-btn.is-love { color: #be123c; }
 .soc-cmt-action-btn.is-haha,
 .soc-cmt-action-btn.is-wow,
 .soc-cmt-action-btn.is-sad { color: #b45309; }
@@ -416,7 +416,7 @@
 }
 
 .soc-post-react-btn.is-reacted.is-like { color: #2563eb; }
-.soc-post-react-btn.is-reacted.is-love { color: #e11d48; }
+.soc-post-react-btn.is-reacted.is-love { color: #be123c; }
 .soc-post-react-btn.is-reacted.is-haha,
 .soc-post-react-btn.is-reacted.is-wow,
 .soc-post-react-btn.is-reacted.is-sad { color: #b45309; }

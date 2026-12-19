@@ -26,6 +26,8 @@ Một dự án Vercel, một domain, cấu hình ở `vercel.json` gốc: servic
 Biến môi trường đặt một lần trên dự án: xem `backend/.env.example` (frontend chỉ dùng `VITE_*`).
 Cron `/api/health` chạy hằng ngày để Supabase không tạm dừng.
 
+Bản demo trực tuyến, bốn tài khoản demo đã xác minh sẵn (`npm run seed:demo`) và checklist trước buổi demo: xem [docs/demo.md](docs/demo.md).
+
 ## Phân công module
 
 Mỗi router stub trong `backend/src/routes/index.js` và mỗi trang trong `frontend/src/pages/` ghi rõ người phụ trách và mã yêu cầu. Thay stub bằng cài đặt thật; thêm route mới theo mẫu `routes/auth.js` (zod + `validate`).

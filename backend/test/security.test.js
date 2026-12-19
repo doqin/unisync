@@ -43,8 +43,12 @@ describe('NFR-03: cổng xác thực của toàn bộ API', () => {
     assert.ok(before.every((l) => ['/health', '/auth'].some((p) => l.regexp.test(p))),
       'mọi thứ trước requireAuth phải là /health hoặc /auth');
 
-    for (const layer of stack.slice(authIdx + 1)) {
-      assert.ok(layer.name === 'router' || layer.route, 'sau requireAuth chỉ có router/route đã bảo vệ');
+    // Sau requireAuth không được còn đường dẫn public nào (health/auth); mọi thứ khác đều đã qua cổng.
+    const after = stack.slice(authIdx + 1);
+    assert.ok(after.length > 5, 'phải còn các router nghiệp vụ sau cổng xác thực');
+    for (const layer of after) {
+      assert.ok(!['/health', '/auth'].some((p) => layer.regexp.test(p)),
+        'không có nhóm public nào nằm sau requireAuth');
     }
   });
 

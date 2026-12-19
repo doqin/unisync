@@ -4,26 +4,24 @@ Tài liệu vận hành bản demo trực tuyến: yêu cầu NFR-11 (`docs/SRS.
 
 ## 1. Bản chạy trực tuyến
 
-Một dự án Vercel `unisync` (`doqins-projects`), triển khai tự động từ nhánh `main`, cấu hình ở `vercel.json` gốc.
+Một dự án Vercel `unisync` (`doqins-projects`), triển khai tự động từ nhánh `main`, cấu hình ở `vercel.json` gốc. Địa chỉ demo: **<https://unisync.doqin.io.vn>**.
 
 | Hạng mục | Trạng thái |
 |---|---|
 | Triển khai Production | Tự động khi đẩy `main`; lần gần nhất ở trạng thái Ready |
-| `/api/health` trên bản Production | Trả `{"ok":true,"db":"up"}` (có truy vấn CSDL) |
+| Tên miền riêng | Đã gắn `unisync.doqin.io.vn` vào dự án (chứng chỉ HTTPS do Vercel cấp; DNS `*.doqin.io.vn` ở Cloudflare đã trỏ về Vercel) |
+| Truy cập ẩn danh | Được — domain riêng nên Vercel Authentication (`all_except_custom_domains`) không áp dụng; URL `*-doqins-projects.vercel.app` vẫn bị chặn 302 |
+| `/api/health` | Trả `{"ok":true,"db":"up"}` (có truy vấn CSDL) |
+| Tải lại đường dẫn con (`/login`, `/library`, `/study/stats`, `/admin`) | 200, SPA rewrite hoạt động |
 | Cron chống Supabase tạm dừng | Đã bật: `0 3 * * *` gọi `/api/health`, gắn với deployment Production hiện tại |
-| Tên miền riêng | **Chưa gắn** — dự án chưa có domain, `doqin.io.vn` đang phục vụ site khác |
-| Truy cập ẩn danh | **Đang bị chặn**: Vercel Authentication (`all_except_custom_domains`) trả 302 cho mọi URL deploy khi chưa có domain riêng |
 
-Hai dòng cuối là việc còn lại của bản demo. Cách xử lý (chọn một):
+Việc còn lại khi đổi địa chỉ (nếu sau này chuyển sang tên miền khác): cập nhật `FRONTEND_URL` trên Vercel (Production + Preview) và thêm `https://<domain>/verify` vào Supabase → Authentication → URL Configuration → Redirect URLs, rồi deploy lại.
 
-1. **Khuyến nghị:** gắn subdomain `unisync.doqin.io.vn` vào dự án Vercel rồi thêm bản ghi `CNAME` tại Cloudflare (DNS của `doqin.io.vn` nằm ở Cloudflare). Vercel tự cấp chứng chỉ HTTPS. Khi đã có domain riêng, Vercel Authentication tự động không áp dụng cho domain đó nên người ngoài vào được. Cập nhật `FRONTEND_URL=https://unisync.doqin.io.vn` trên Vercel (Production + Preview), thêm `https://unisync.doqin.io.vn/verify` vào Supabase → Authentication → URL Configuration → Redirect URLs, rồi deploy lại.
-2. Hoặc dùng chính `doqin.io.vn` (phải gỡ site hiện tại khỏi domain).
-
-Kiểm tra sau khi gắn domain:
+Kiểm tra nhanh:
 
 ```sh
-curl -sS https://unisync.doqin.io.vn/api/health          # {"ok":true,...}
-curl -sS -o /dev/null -w '%{http_code}\n' https://unisync.doqin.io.vn/library   # 200: SPA tải lại trang con
+curl -sS https://unisync.doqin.io.vn/api/health                                 # {"ok":true,...}
+curl -sS -o /dev/null -w '%{http_code}\n' https://unisync.doqin.io.vn/library    # 200: SPA tải lại trang con
 ```
 
 ## 2. Tài khoản demo đã xác minh
@@ -56,7 +54,7 @@ Khi tách dự án Supabase demo riêng: chạy `supabase/migrations/*.sql` theo
 
 ## 3. Kiểm tra định kỳ trước buổi demo
 
-- [ ] `curl -sS https://<domain>/api/health` trả `ok: true`.
+- [ ] `curl -sS https://unisync.doqin.io.vn/api/health` trả `ok: true`.
 - [ ] Vercel → Cron Jobs: lần chạy gần nhất không lỗi (cron gọi `/api/health` mỗi ngày 03:00 UTC).
 - [ ] Supabase Dashboard: dự án không ở trạng thái *Paused*; nếu bị tạm dừng thì vào khôi phục.
 - [ ] Đăng nhập một tài khoản demo ở bảng trên, mở được bảng tin.

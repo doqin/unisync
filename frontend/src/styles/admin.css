@@ -1,0 +1,109 @@
+/* Giao diện riêng của trang quản trị (FR-ADM-01..03). Không sửa theme.css chung. */
+
+.admin-page {
+  max-width: 1120px;
+}
+
+/* .nav của Bootstrap có flex-wrap: wrap; cần nowrap + cuộn ngang để bốn tab nằm một hàng ở 360 px.
+   Ghép hai lớp để thắng độ ưu tiên của .nav dù thứ tự file CSS thay đổi. */
+.nav.admin-tabs {
+  gap: 0.25rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.admin-tabs .admin-tab {
+  white-space: nowrap;
+  /* Vùng bấm ≥ 44px cho ngón tay trên điện thoại (NFR-01). */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.9rem;
+  border-radius: 999px;
+  color: var(--us-text-muted);
+  font-weight: 600;
+}
+
+.admin-tabs .admin-tab.active {
+  background-color: var(--us-primary);
+  color: #fff;
+}
+
+.admin-card {
+  border-color: var(--us-border);
+  border-radius: 0.875rem;
+  background: var(--us-surface);
+  box-shadow: 0 2px 10px -4px rgba(31, 36, 48, 0.05);
+}
+
+.admin-table {
+  --bs-table-bg: transparent;
+}
+
+.admin-table thead th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--us-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom-color: var(--us-border);
+}
+
+.admin-table tbody td {
+  vertical-align: middle;
+}
+
+/* Bài đăng có thể dài: cắt 3 dòng để bảng không bị đẩy cao. */
+.admin-post-content {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.admin-members li + li {
+  border-top: 1px dashed var(--us-border);
+}
+
+/* Trên điện thoại, nút thao tác (Khóa/Gỡ/Gán quản lý) phải đủ lớn để bấm: ≥ 44 px (NFR-01). */
+@media (max-width: 575.98px) {
+  /* Bảng ở 360 px: ưu tiên cột nội dung (họ tên, tiêu đề) để email/tên không bị bẻ vụn. */
+  .admin-table th:first-child,
+  .admin-table td:first-child {
+    width: 58%;
+  }
+  .admin-table .text-body-secondary {
+    font-size: 0.78rem;
+  }
+  .admin-table .btn,
+  .admin-members .btn,
+  .admin-card .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Thông báo sau thao tác: dưới cùng, không che nội dung trên desktop. */
+.admin-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 1080;
+  width: min(92vw, 420px);
+  box-shadow: 0 10px 24px -12px rgba(31, 36, 48, 0.35);
+}
+
+@media (min-width: 768px) {
+  .admin-toast {
+    left: auto;
+    right: 1.5rem;
+    transform: none;
+  }
+}

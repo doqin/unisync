@@ -11,7 +11,8 @@ import follows from './follows.js';
 import users from './users.js';
 import study from './study.js';
 import badges from './badges.js';
-import { requireAuth } from '../middleware/auth.js';
+import admin from './admin.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { signAvatar } from '../lib/avatar.js';
 import { stub } from './_stub.js';
@@ -46,6 +47,6 @@ r.use('/documents',     documents);
 r.use('/badges',        badges);
 r.use('/study',         study);
 r.use('/study',         stub('Góc học tập',      'FR-STU-08..09',  'Minh Trọng'));
-r.use('/admin',         stub('Quản trị',         'FR-ADM-01..04',  'Khang'));
+r.use('/admin',         requireRole('admin'), admin);
 
 export default r;

@@ -170,6 +170,9 @@ export default function Layout() {
                   <Dropdown.Menu>
                     <Dropdown.Item as={Link} to={`/u/${user.id}`}>Hồ sơ của tôi</Dropdown.Item>
                     <Dropdown.Item as={Link} to="/settings">Cài đặt</Dropdown.Item>
+                    {profile?.role === 'admin' && (
+                      <Dropdown.Item as={Link} to="/admin">Quản trị</Dropdown.Item>
+                    )}
                     <Dropdown.Divider />
                     <Dropdown.Item as="button" onClick={handleSignOut}>Đăng xuất</Dropdown.Item>
                   </Dropdown.Menu>

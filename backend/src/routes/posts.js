@@ -50,6 +50,13 @@ import {
 } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
 import { uploadLimiter } from '../middleware/rateLimit.js';
+import {
+  NOTIFICATION_TYPES,
+  cleanExcerpt,
+  createNotification,
+  createNotifications,
+  notifyMentionedUsers,
+} from '../lib/notifications.js';
 
 const postIdParam = z.object({ id: z.uuid('Bài đăng không hợp lệ') });
 
@@ -124,7 +131,7 @@ const reactionSchema = z.strictObject({
 async function loadPostComment(sb, postId, commentId) {
   const { data, error } = await sb
     .from('comments')
-    .select('id, post_id, author_id')
+    .select('id, post_id, author_id, content')
     .eq('id', commentId)
     .eq('post_id', postId)
     .maybeSingle();
@@ -436,6 +443,13 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
         .single();
       if (error) await discardNew(error);
 
+      await notifyMentionedUsers(sb, {
+        actorId: req.user.id,
+        content,
+        groupId,
+        postId: created.id,
+      });
+
       const [hydrated] = await hydratePosts(sb, [created], req.user.id);
       res.status(201).json(hydrated);
     } catch (e) {
@@ -546,6 +560,19 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
         .insert({ post_id: post.id, user_id: req.user.id });
       if (error && error.code !== '23505') throw error;
 
+      if (!error && post.author_id !== req.user.id) {
+        await createNotification(sb, {
+          userId: post.author_id,
+          type: NOTIFICATION_TYPES.POST_LIKE,
+          payload: {
+            actor_id: req.user.id,
+            post_id: post.id,
+            post_excerpt: cleanExcerpt(post.content),
+            reaction: 'love',
+          },
+        });
+      }
+
       const like_count = await countPostLikes(sb, post.id);
       res.json({ post_id: post.id, liked_by_me: true, like_count });
     } catch (e) {
@@ -581,6 +608,14 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
       const post = await loadPost(sb, req.params.id);
       await assertPostAccess(sb, post, req.user.id, req.profile);
 
+      const { data: existingLike, error: exLikeErr } = await sb
+        .from('likes')
+        .select('user_id')
+        .eq('post_id', post.id)
+        .eq('user_id', req.user.id)
+        .maybeSingle();
+      if (exLikeErr) throw exLikeErr;
+
       const { error } = await sb
         .from('likes')
         .upsert(
@@ -588,6 +623,19 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
           { onConflict: 'post_id,user_id' },
         );
       if (error) throw error;
+
+      if (!existingLike && post.author_id !== req.user.id) {
+        await createNotification(sb, {
+          userId: post.author_id,
+          type: NOTIFICATION_TYPES.POST_LIKE,
+          payload: {
+            actor_id: req.user.id,
+            post_id: post.id,
+            post_excerpt: cleanExcerpt(post.content),
+            reaction: req.body.reaction,
+          },
+        });
+      }
 
       res.json(await summarizePostReactions(sb, post.id, req.user.id));
     } catch (e) {
@@ -683,10 +731,11 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
       await assertPostAccess(sb, post, req.user.id, req.profile);
 
       let effectiveParentId = null;
+      let parentAuthorId = null;
       if (req.body.parent_id) {
         const { data: parent, error: pErr } = await sb
           .from('comments')
-          .select('id, parent_id')
+          .select('id, parent_id, author_id')
           .eq('id', req.body.parent_id)
           .eq('post_id', post.id)
           .maybeSingle();
@@ -694,6 +743,7 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
         if (!parent) throw notFound('Không tìm thấy bình luận cần trả lời');
         // Ép cây luôn đúng 2 cấp: nếu trả lời một bình luận con, quy parent_id về bình luận gốc.
         effectiveParentId = parent.parent_id ?? parent.id;
+        parentAuthorId = parent.author_id ?? null;
       }
 
       const { data: created, error } = await sb
@@ -707,6 +757,44 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
         .select(COMMENT_SELECT)
         .single();
       if (error) throw error;
+
+      const commentExcerpt = cleanExcerpt(created.content);
+      const pendingNotifs = [];
+      if (parentAuthorId && parentAuthorId !== req.user.id) {
+        pendingNotifs.push({
+          userId: parentAuthorId,
+          type: NOTIFICATION_TYPES.COMMENT_REPLY,
+          payload: {
+            actor_id: req.user.id,
+            post_id: post.id,
+            comment_id: created.id,
+            parent_id: req.body.parent_id,
+            comment_excerpt: commentExcerpt,
+          },
+        });
+      }
+      if (post.author_id !== req.user.id && post.author_id !== parentAuthorId) {
+        pendingNotifs.push({
+          userId: post.author_id,
+          type: NOTIFICATION_TYPES.POST_COMMENT,
+          payload: {
+            actor_id: req.user.id,
+            post_id: post.id,
+            comment_id: created.id,
+            comment_excerpt: commentExcerpt,
+            post_excerpt: cleanExcerpt(post.content),
+          },
+        });
+      }
+      await createNotifications(sb, pendingNotifs);
+      await notifyMentionedUsers(sb, {
+        actorId: req.user.id,
+        content: req.body.content,
+        groupId: post.group_id,
+        postId: post.id,
+        commentId: created.id,
+        excludeIds: [post.author_id, parentAuthorId],
+      });
 
       const [hydrated] = await hydrateComments(sb, [created], req.user.id);
       res.status(201).json(hydrated);
@@ -774,6 +862,14 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
       await assertPostAccess(sb, post, req.user.id, req.profile);
 
       const comment = await loadPostComment(sb, post.id, req.params.commentId);
+      const { data: existingReaction, error: exReactErr } = await sb
+        .from('comment_reactions')
+        .select('user_id')
+        .eq('comment_id', comment.id)
+        .eq('user_id', req.user.id)
+        .maybeSingle();
+      if (exReactErr) throw exReactErr;
+
       const { error } = await sb
         .from('comment_reactions')
         .upsert(
@@ -781,6 +877,20 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
           { onConflict: 'comment_id,user_id' },
         );
       if (error) throw error;
+
+      if (!existingReaction && comment.author_id !== req.user.id) {
+        await createNotification(sb, {
+          userId: comment.author_id,
+          type: NOTIFICATION_TYPES.COMMENT_REACTION,
+          payload: {
+            actor_id: req.user.id,
+            post_id: post.id,
+            comment_id: comment.id,
+            comment_excerpt: cleanExcerpt(comment.content),
+            reaction: req.body.reaction,
+          },
+        });
+      }
 
       res.json(await summarizeCommentReactions(sb, comment.id, req.user.id));
     } catch (e) {

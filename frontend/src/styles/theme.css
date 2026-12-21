@@ -120,8 +120,20 @@ body { background: var(--us-bg); color: var(--us-text); }
 /* Mục chỉ có biểu tượng: vùng bấm tối thiểu 44×44px, cách nhau 0.5rem. Chữ ẩn trực quan nhưng vẫn là tên truy cập. */
 .app-main-nav, .app-actions { gap: 0.5rem; }
 .app-navbar .nav-icon-link {
+  position: relative;
   display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem;
 }
+.nav-icon-wrap {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; line-height: 0;
+}
+.nav-icon-badge {
+  position: absolute; top: -6px; right: -8px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px; background: #dc2626; color: #fff;
+  border: 2px solid var(--us-bg);
+  font-size: 0.65rem; font-weight: 700; line-height: 14px; text-align: center;
+}
+.app-header.is-scrolled .nav-icon-badge { border-color: var(--us-surface); }
 .nav-label {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

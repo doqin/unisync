@@ -87,6 +87,7 @@ function fakeSupabase() {
     comment_reactions: [],
     likes: [],
     follows: [],
+    notifications: [],
   };
 
   const objects = {}; // path → { size, contentType, head }

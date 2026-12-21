@@ -107,6 +107,11 @@
 [data-bs-theme="dark"] .soc-toast-close:hover,
 [data-bs-theme="dark"] .soc-toast-close:focus-visible { background: rgba(255, 255, 255, 0.1); }
 [data-bs-theme="dark"] .soc-composer-card .btn-primary:disabled { background: rgba(79, 70, 229, 0.45); color: rgba(255, 255, 255, 0.7); }
+[data-bs-theme="dark"] .soc-notif-item.is-unread { background: rgba(129, 140, 248, 0.12); }
+[data-bs-theme="dark"] .soc-notif-item.is-unread:hover { background: rgba(129, 140, 248, 0.18); }
+[data-bs-theme="dark"] .soc-notif-action-btn:hover:not(:disabled) { background: rgba(129, 140, 248, 0.18); color: var(--us-primary-hover); }
+[data-bs-theme="dark"] .soc-notif-action-btn.is-delete:hover:not(:disabled) { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+[data-bs-theme="dark"] .nav-icon-badge { border-color: var(--us-bg); }
 
 /* ---------- library.css ---------- */
 [data-bs-theme="dark"] .lib-dropzone { border-color: #4a5164; background: #12151c; }

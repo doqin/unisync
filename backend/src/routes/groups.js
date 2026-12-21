@@ -27,6 +27,7 @@ import {
   signAvatars,
 } from '../lib/posts.js';
 import { validate } from '../middleware/validate.js';
+import { NOTIFICATION_TYPES, createNotification, createNotifications } from '../lib/notifications.js';
 
 const groupIdParam = z.object({
   id: z.uuid('Nhóm không hợp lệ'),
@@ -94,6 +95,35 @@ async function assertGroupManagerOrAdmin(sb, groupId, user, profile) {
     throw forbidden('Chỉ quản lý nhóm hoặc quản trị viên mới có quyền thực hiện');
   }
   return group;
+}
+
+/** Gửi thông báo cho quản lý nhóm khi có yêu cầu tham gia nhóm mới. */
+async function notifyGroupJoinManagers(sb, group, requesterId) {
+  try {
+    const { data: managers, error } = await sb
+      .from('group_members')
+      .select('user_id')
+      .eq('group_id', group.id)
+      .eq('status', 'approved')
+      .eq('role', 'manager')
+      .limit(20);
+    if (error || !managers?.length) return;
+    await createNotifications(
+      sb,
+      managers.map((m) => ({
+        userId: m.user_id,
+        type: NOTIFICATION_TYPES.GROUP_JOIN_REQUEST,
+        payload: {
+          actor_id: requesterId,
+          group_id: group.id,
+          group_name: group.name,
+          group_code: group.code,
+        },
+      })),
+    );
+  } catch {
+    // Không làm gián đoạn luồng xin tham gia nhóm.
+  }
 }
 
 /** Đếm thành viên đã duyệt theo từng nhóm bằng phân trang `.range()` để tránh giới hạn 1000 dòng của PostgREST. */
@@ -256,7 +286,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
     try {
       const sb = db();
       const groupId = req.params.id;
-      await loadGroup(sb, groupId);
+      const group = await loadGroup(sb, groupId);
 
       const { data: existing, error: exErr } = await sb
         .from('group_members')
@@ -282,6 +312,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
           .select()
           .single();
         if (upErr) throw upErr;
+        await notifyGroupJoinManagers(sb, group, req.user.id);
         return res.status(200).json(updated);
       }
 
@@ -294,6 +325,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         throw new HttpError(409, 'Yêu cầu tham gia nhóm đang chờ duyệt');
       }
       if (insErr) throw insErr;
+      await notifyGroupJoinManagers(sb, group, req.user.id);
       res.status(201).json(created);
     } catch (e) {
       next(e);
@@ -352,7 +384,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
     try {
       const sb = db();
       const { id: groupId, userId } = req.params;
-      await assertGroupManagerOrAdmin(sb, groupId, req.user, req.profile);
+      const group = await assertGroupManagerOrAdmin(sb, groupId, req.user, req.profile);
 
       const { data: existing, error: exErr } = await sb
         .from('group_members')
@@ -383,6 +415,22 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
         .select()
         .single();
       if (upErr) throw upErr;
+
+      if (userId !== req.user.id) {
+        await createNotification(sb, {
+          userId,
+          type: req.body.status === 'approved'
+            ? NOTIFICATION_TYPES.GROUP_APPROVED
+            : NOTIFICATION_TYPES.GROUP_REJECTED,
+          payload: {
+            actor_id: req.user.id,
+            group_id: group.id,
+            group_name: group.name,
+            group_code: group.code,
+            status: req.body.status,
+          },
+        });
+      }
 
       res.json(updated);
     } catch (e) {
@@ -508,7 +556,7 @@ export function createGroupsRouter({ db = supabaseAdmin } = {}) {
     try {
       const sb = db();
       const groupId = req.params.id;
-      await loadGroup(sb, groupId);
+      const group = await loadGroup(sb, groupId);
 
       const { data: existing, error: exErr } = await sb
         .from('group_members')

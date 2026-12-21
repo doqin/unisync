@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { signAvatars } from '../lib/posts.js';
+import { NOTIFICATION_TYPES, createNotification } from '../lib/notifications.js';
 import { validate } from '../middleware/validate.js';
 
 const userIdParam = z.object({ userId: z.uuid('Người dùng không hợp lệ') });
@@ -258,6 +259,14 @@ export function createFollowsRouter({ db = supabaseAdmin } = {}) {
         .from('follows')
         .insert({ follower_id: req.user.id, followee_id: userId });
       if (error && error.code !== '23505') throw error;
+
+      if (!error) {
+        await createNotification(sb, {
+          userId,
+          type: NOTIFICATION_TYPES.FOLLOW,
+          payload: { actor_id: req.user.id },
+        });
+      }
 
       const status = await buildFollowStatus(sb, req.user.id, userId);
       res.status(error?.code === '23505' ? 200 : 201).json(status);

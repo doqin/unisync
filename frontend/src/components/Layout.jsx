@@ -7,6 +7,8 @@ import Icon from './Icon.jsx';
 import PomodoroMini from './PomodoroMini.jsx';
 import PomodoroPip from './PomodoroPip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { api } from '../lib/api.js';
+import { setUnreadCount, subscribeUnreadCount } from '../lib/notifications.js';
 
 const mainLinks = [
   ['/home', 'Trang chủ', 'home'], ['/groups', 'Nhóm', 'groups'], ['/library', 'Thư viện', 'library'],
@@ -31,9 +33,16 @@ function useMedia(query) {
 }
 
 /** Nội dung của liên kết: biểu tượng + chữ. Chữ chỉ ẩn trực quan khi CSS yêu cầu, vẫn là tên truy cập. */
-const NavContent = ({ icon, label, wide = false }) => (
+const NavContent = ({ icon, label, wide = false, badge = 0 }) => (
   <>
-    <Icon name={icon} />
+    <span className="nav-icon-wrap">
+      <Icon name={icon} />
+      {badge > 0 && (
+        <span className="nav-icon-badge" aria-hidden="true">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
+    </span>
     <span className={wide ? 'nav-label nav-label-wide' : 'nav-label'}>{label}</span>
   </>
 );
@@ -42,10 +51,10 @@ const NavContent = ({ icon, label, wide = false }) => (
  * Liên kết điều hướng trên thanh trên. Khi chỉ còn biểu tượng (và có chuột) thì có chú thích: rê chuột 100ms hoặc
  * focus bàn phím, Esc để tắt. `wide`: mục chính, có chữ từ 1200px; mặc định: luôn chỉ biểu tượng.
  */
-function NavIconLink({ to, label, icon, wide = false, desktop, wideScreen }) {
+function NavIconLink({ to, label, icon, wide = false, badge = 0, desktop, wideScreen }) {
   const link = (
     <Nav.Link as={NavLink} to={to} className={wide ? 'nav-icon-link nav-icon-link-wide' : 'nav-icon-link'}>
-      <NavContent icon={icon} label={label} wide={wide} />
+      <NavContent icon={icon} label={label} wide={wide} badge={badge} />
     </Nav.Link>
   );
   const iconOnly = wide ? desktop && !wideScreen : desktop;
@@ -70,12 +79,38 @@ export default function Layout() {
   const wideScreen = useMedia(WIDE);
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
+  const [unreadCount, setUnread] = useState(0);
   const mainRef = useRef(null);
   const navRef = useRef(null);
   const scrolledRef = useRef(false);
   const settlingRef = useRef(false); // menu đang co/giãn (chuyển động 0.3s): chưa đo
   const [headerHeight, setHeaderHeight] = useState(null);
   const firstRender = useRef(true);
+  const userId = user?.id;
+
+  useEffect(() => subscribeUnreadCount(setUnread), []);
+
+  useEffect(() => {
+    if (!userId) {
+      setUnreadCount(0);
+      return undefined;
+    }
+    const sync = () => api('/notifications/unread-count')
+      .then((res) => setUnreadCount(res?.unread_count ?? 0))
+      .catch(() => {});
+    sync();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    const timer = setInterval(onVisible, 60_000);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [userId]);
 
   // Đổi trang: đưa focus vào nội dung chính để người dùng bàn phím không kẹt ở thanh điều hướng.
   useEffect(() => {
@@ -161,7 +196,14 @@ export default function Layout() {
             {user ? (
               <div className="app-actions ms-auto d-flex align-items-center">
                 <NavIconLink to="/search" label="Tìm kiếm" icon="search" desktop={desktop} wideScreen={wideScreen} />
-                <NavIconLink to="/notifications" label="Thông báo" icon="bell" desktop={desktop} wideScreen={wideScreen} />
+                <NavIconLink
+                  to="/notifications"
+                  label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
+                  icon="bell"
+                  badge={unreadCount}
+                  desktop={desktop}
+                  wideScreen={wideScreen}
+                />
                 <Dropdown align="end">
                   <Dropdown.Toggle as="button" type="button" bsPrefix="account-toggle" id="account-menu">
                     <Avatar src={profile?.avatar_url} name={profile?.full_name} size={32} decorative />

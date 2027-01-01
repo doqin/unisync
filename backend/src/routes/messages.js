@@ -29,13 +29,15 @@ import {
   DEFAULT_MESSAGE_LIMIT,
   MAX_CONVERSATIONS_LIMIT,
   MAX_MESSAGE_LIMIT,
+  MESSAGE_REACTIONS,
   MESSAGE_SELECT,
   PARTICIPANT_SELECT,
   PEER_PROFILE_SELECT,
+  aggregateMessageReactions,
   buildMessagePreview,
   canonicalPair,
   compareMessageOrder,
-  countUnreadByConversation,
+  computeUnreadByConversation,
   countUnreadConversations,
   decodeCursor,
   encodeCursor,
@@ -43,6 +45,7 @@ import {
   formatMessage,
   getMutualSet,
   getPeerId,
+  hydrateMessages,
   loadActiveConversations,
   normalizeVi,
 } from '../lib/messages.js';
@@ -93,11 +96,16 @@ const sendMessageSchema = z
       .nullish()
       .transform((v) => (v && v.length > 0 ? v : null)),
     client_msg_id: z.uuid('Mã tin nhắn không hợp lệ').nullish().transform((v) => v ?? null),
+    reply_to_message_id: z.uuid('Tin nhắn trả lời không hợp lệ').nullish().transform((v) => v ?? null),
   })
   .refine((b) => Boolean(b.content || b.image_path), {
     message: 'Vui lòng nhập nội dung hoặc chọn ảnh',
     path: ['content'],
   });
+
+const reactionBodySchema = z.strictObject({
+  reaction: z.enum(MESSAGE_REACTIONS, { message: 'Cảm xúc không hợp lệ' }),
+});
 
 const markReadSchema = z.strictObject({
   last_read_message_id: z.uuid('Tin nhắn không hợp lệ').nullish().transform((v) => v ?? null),
@@ -283,7 +291,7 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
         if (!lastMsgByConv.has(m.conversation_id)) lastMsgByConv.set(m.conversation_id, m);
       }
 
-      const unreadMap = await countUnreadByConversation(sb, conversations, req.user.id, myPartMap);
+      const unreadMap = computeUnreadByConversation(latestMsgsRes.data ?? [], req.user.id, myPartMap);
       const totalUnreadConversations = unreadMap.size;
       const keyword = normalizeVi(q);
 
@@ -428,6 +436,9 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
           throw badRequest('Chỉ dùng một trong hai tham số before hoặc after');
         }
 
+        // Chạy song song meta (profile đối phương, mutual, mốc đọc) cùng lúc với truy vấn tin nhắn.
+        const metaPromise = buildConversationMeta(sb, conv, req.user.id);
+        metaPromise.catch(() => {}); // tránh unhandled rejection nếu truy vấn messages ném lỗi trước
         let rows = [];
         let hasMore = false;
         let nextBeforeCursor = null;
@@ -464,11 +475,24 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
           }
         }
 
-        const [signedImages, meta] = await Promise.all([
-          signMessageImages(sb, rows),
-          buildConversationMeta(sb, conv, req.user.id),
-        ]);
-        const items = rows.map((row) => formatMessage(row, signedImages));
+        let meta;
+        let items;
+        if (rows.length === 0) {
+          meta = await metaPromise;
+          items = [];
+        } else {
+          const signedImagesPromise = signMessageImages(sb, rows);
+          const knownNamesPromise = metaPromise.then((m) => {
+            const map = new Map();
+            if (req.profile?.full_name) map.set(req.user.id, req.profile.full_name);
+            if (m?.peer?.id && m.peer.full_name) map.set(m.peer.id, m.peer.full_name);
+            return map;
+          });
+          [meta, items] = await Promise.all([
+            metaPromise,
+            hydrateMessages(sb, rows, req.user.id, signedImagesPromise, knownNamesPromise),
+          ]);
+        }
 
         return res.json({
           conversation: meta,
@@ -527,7 +551,12 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
       try {
         const sb = db();
         const conv = await loadMemberConversation(sb, req.params.id, req.user.id);
-        const { content, image_path: imagePath, client_msg_id: clientMsgId } = req.body;
+        const {
+          content,
+          image_path: imagePath,
+          client_msg_id: clientMsgId,
+          reply_to_message_id: replyToMessageId,
+        } = req.body;
 
         // Idempotency: nếu retry cùng client_msg_id thì trả lại tin nhắn đã tồn tại.
         if (clientMsgId) {
@@ -541,7 +570,8 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
           if (dupErr) throw dupErr;
           if (dupMsg) {
             const signed = await signMessageImages(sb, [dupMsg]);
-            return res.status(200).json(formatMessage(dupMsg, signed));
+            const [hydrated] = await hydrateMessages(sb, [dupMsg], req.user.id, signed);
+            return res.status(200).json(hydrated);
           }
         }
 
@@ -549,6 +579,18 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
         const meta = await buildConversationMeta(sb, conv, req.user.id);
         if (!meta.can_send) {
           throw forbidden(meta.block_message || 'Bạn không thể gửi tin nhắn trong hội thoại này');
+        }
+
+        if (replyToMessageId) {
+          const { data: origin, error: originErr } = await sb
+            .from('messages')
+            .select('id, conversation_id')
+            .eq('id', replyToMessageId)
+            .maybeSingle();
+          if (originErr) throw originErr;
+          if (!origin || origin.conversation_id !== conv.id) {
+            throw badRequest('Tin nhắn trả lời không thuộc hội thoại này');
+          }
         }
 
         if (imagePath) {
@@ -561,6 +603,7 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
             conversation_id: conv.id,
             sender_id: req.user.id,
             client_msg_id: clientMsgId,
+            reply_to_message_id: replyToMessageId,
             content,
             image_path: imagePath,
           })
@@ -610,7 +653,8 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
         }
 
         const signed = await signMessageImages(sb, [saved]);
-        return res.status(statusCode).json(formatMessage(saved, signed));
+        const [hydrated] = await hydrateMessages(sb, [saved], req.user.id, signed);
+        return res.status(statusCode).json(hydrated);
       } catch (e) {
         return next(e);
       }
@@ -740,7 +784,95 @@ export function createMessagesRouter({ db = supabaseAdmin, readHead = readImageH
           }
         }
 
+        // Dọn các reaction của tin nhắn đã thu hồi.
+        try {
+          const rq = sb.from('message_reactions');
+          if (rq && typeof rq.delete === 'function') {
+            await rq.delete().eq('message_id', msg.id);
+          }
+        } catch (rxErr) {
+          console.warn('Không xóa được reaction khi thu hồi:', rxErr?.message ?? rxErr);
+        }
+
         return res.json(formatMessage(updated));
+      } catch (e) {
+        return next(e);
+      }
+    },
+  );
+
+  // Thả hoặc đổi cảm xúc cho tin nhắn (6 loại giống bài đăng/bình luận).
+  r.put(
+    '/conversations/:id/messages/:messageId/reaction',
+    validate({ params: messageParams, body: reactionBodySchema }),
+    async (req, res, next) => {
+      try {
+        const sb = db();
+        const conv = await loadMemberConversation(sb, req.params.id, req.user.id);
+        const { data: msg, error: msgErr } = await sb
+          .from('messages')
+          .select('id, conversation_id, recalled_at')
+          .eq('id', req.params.messageId)
+          .eq('conversation_id', conv.id)
+          .maybeSingle();
+        if (msgErr) throw msgErr;
+        if (!msg) throw notFound('Không tìm thấy tin nhắn');
+        if (msg.recalled_at) {
+          throw badRequest('Không thể thả cảm xúc cho tin nhắn đã thu hồi');
+        }
+
+        const { error: upErr } = await sb
+          .from('message_reactions')
+          .upsert(
+            { message_id: msg.id, user_id: req.user.id, reaction: req.body.reaction },
+            { onConflict: 'message_id,user_id' },
+          );
+        if (upErr) throw upErr;
+
+        const { data: rows, error: listErr } = await sb
+          .from('message_reactions')
+          .select('user_id, reaction')
+          .eq('message_id', msg.id);
+        if (listErr) throw listErr;
+
+        return res.json({ message_id: msg.id, ...aggregateMessageReactions(rows ?? [], req.user.id) });
+      } catch (e) {
+        return next(e);
+      }
+    },
+  );
+
+  // Gỡ cảm xúc của mình khỏi tin nhắn.
+  r.delete(
+    '/conversations/:id/messages/:messageId/reaction',
+    validate({ params: messageParams }),
+    async (req, res, next) => {
+      try {
+        const sb = db();
+        const conv = await loadMemberConversation(sb, req.params.id, req.user.id);
+        const { data: msg, error: msgErr } = await sb
+          .from('messages')
+          .select('id, conversation_id')
+          .eq('id', req.params.messageId)
+          .eq('conversation_id', conv.id)
+          .maybeSingle();
+        if (msgErr) throw msgErr;
+        if (!msg) throw notFound('Không tìm thấy tin nhắn');
+
+        const { error: delErr } = await sb
+          .from('message_reactions')
+          .delete()
+          .eq('message_id', msg.id)
+          .eq('user_id', req.user.id);
+        if (delErr) throw delErr;
+
+        const { data: rows, error: listErr } = await sb
+          .from('message_reactions')
+          .select('user_id, reaction')
+          .eq('message_id', msg.id);
+        if (listErr) throw listErr;
+
+        return res.json({ message_id: msg.id, ...aggregateMessageReactions(rows ?? [], req.user.id) });
       } catch (e) {
         return next(e);
       }

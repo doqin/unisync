@@ -3,13 +3,15 @@ import { decodeCursor, encodeCursor } from './posts.js';
 
 export const CONVERSATION_SELECT = 'id, user_low_id, user_high_id, last_message_at, created_at';
 export const PARTICIPANT_SELECT = 'conversation_id, user_id, last_read_message_id, last_read_at, updated_at';
-export const MESSAGE_SELECT = 'id, conversation_id, sender_id, client_msg_id, content, image_path, recalled_at, created_at';
+export const MESSAGE_SELECT = 'id, conversation_id, sender_id, client_msg_id, reply_to_message_id, content, image_path, recalled_at, created_at';
 export const PEER_PROFILE_SELECT = 'id, full_name, avatar_url, major, school, year, is_locked';
 
 export const DEFAULT_MESSAGE_LIMIT = 30;
 export const MAX_MESSAGE_LIMIT = 100;
 export const MAX_CONVERSATIONS_LIMIT = 100;
 export const RECALLED_PLACEHOLDER = 'Tin nhắn đã được thu hồi';
+export const UNAVAILABLE_REPLY_TEXT = 'Tin nhắn không còn khả dụng';
+export const MESSAGE_REACTIONS = ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
 
 export { decodeCursor, encodeCursor };
 
@@ -104,13 +106,142 @@ export function formatMessage(row, signedImageMap = new Map()) {
     conversation_id: row.conversation_id,
     sender_id: row.sender_id,
     client_msg_id: row.client_msg_id ?? null,
+    reply_to_message_id: row.reply_to_message_id ?? null,
+    reply_to: null,
     content: isRecalled ? null : (row.content ?? null),
     image_url: isRecalled || !row.image_path ? null : (signedImageMap.get(row.image_path) ?? null),
     has_image: Boolean(!isRecalled && row.image_path),
     is_recalled: isRecalled,
     recalled_at: row.recalled_at ?? null,
+    reaction_count: 0,
+    reaction_counts: {},
+    my_reaction: null,
+    reactions: [],
     created_at: row.created_at,
   };
+}
+
+/** Tổng hợp cảm xúc của 1 danh sách dòng `message_reactions` cho `viewerId`. */
+export function aggregateMessageReactions(rows, viewerId = null) {
+  const counts = {};
+  const reactions = [];
+  let total = 0;
+  let myReaction = null;
+  for (const r of rows ?? []) {
+    if (!r?.reaction) continue;
+    counts[r.reaction] = (counts[r.reaction] ?? 0) + 1;
+    total += 1;
+    if (r.user_id) reactions.push({ user_id: r.user_id, reaction: r.reaction });
+    if (viewerId && r.user_id === viewerId) myReaction = r.reaction;
+  }
+  return { reaction_count: total, reaction_counts: counts, my_reaction: myReaction, reactions };
+}
+
+/**
+ * Hydrate hàng loạt `reaction_counts`/`my_reaction` và metadata `reply_to` cho danh sách tin nhắn.
+ * Chấp nhận Promise cho `signedImageMapOrPromise` và `knownNamesOrPromise` để chạy song song.
+ * An toàn khi mock test hoặc DB chưa chạy migration `0022`.
+ */
+export async function hydrateMessages(
+  sb,
+  rows,
+  viewerId,
+  signedImageMapOrPromise = new Map(),
+  knownNamesOrPromise = new Map(),
+) {
+  if (!rows?.length) return [];
+  const messageIds = rows.map((r) => r.id).filter(Boolean);
+  const replyIds = [...new Set(rows.map((r) => r.reply_to_message_id).filter(Boolean))];
+
+  const loadReactions = async () => {
+    try {
+      const q = sb.from('message_reactions');
+      if (!q || typeof q.select !== 'function') return [];
+      const { data, error } = await q
+        .select('message_id, user_id, reaction')
+        .in('message_id', messageIds);
+      if (error) {
+        console.warn('Đọc message_reactions thất bại:', error.message ?? error);
+        return [];
+      }
+      return data ?? [];
+    } catch (err) {
+      console.warn('Không đọc được bảng message_reactions:', err?.message ?? err);
+      return [];
+    }
+  };
+
+  const loadReplies = async () => {
+    if (!replyIds.length) return { msgMap: new Map(), nameMap: new Map() };
+    const [originsRes, knownNames] = await Promise.all([
+      sb
+        .from('messages')
+        .select('id, sender_id, content, image_path, recalled_at, created_at')
+        .in('id', replyIds),
+      Promise.resolve(knownNamesOrPromise),
+    ]);
+    if (originsRes.error) {
+      console.warn('Đọc tin nhắn gốc reply thất bại:', originsRes.error.message ?? originsRes.error);
+      return { msgMap: new Map(), nameMap: new Map() };
+    }
+    const origins = originsRes.data ?? [];
+    const msgMap = new Map(origins.map((o) => [o.id, o]));
+    const nameMap = new Map(knownNames instanceof Map ? knownNames : []);
+    const senderIds = [...new Set(origins.filter((o) => !o.recalled_at).map((o) => o.sender_id))];
+    const missingSenderIds = senderIds.filter((id) => !nameMap.get(id));
+    if (missingSenderIds.length) {
+      const { data: profs } = await sb.from('profiles').select('id, full_name').in('id', missingSenderIds);
+      for (const p of profs ?? []) {
+        if (p?.id && p.full_name) nameMap.set(p.id, p.full_name);
+      }
+    }
+    return { msgMap, nameMap };
+  };
+
+  const [reactionRows, { msgMap, nameMap }, signedImageMap] = await Promise.all([
+    loadReactions(),
+    loadReplies(),
+    Promise.resolve(signedImageMapOrPromise),
+  ]);
+
+  const reactionsByMsg = new Map();
+  for (const rr of reactionRows) {
+    if (!reactionsByMsg.has(rr.message_id)) reactionsByMsg.set(rr.message_id, []);
+    reactionsByMsg.get(rr.message_id).push(rr);
+  }
+
+  return rows.map((row) => {
+    const base = formatMessage(row, signedImageMap);
+    if (base.is_recalled) return base;
+
+    const agg = aggregateMessageReactions(reactionsByMsg.get(row.id) ?? [], viewerId);
+    let replyTo = null;
+    if (row.reply_to_message_id) {
+      const origin = msgMap.get(row.reply_to_message_id);
+      if (!origin || origin.recalled_at) {
+        replyTo = {
+          id: row.reply_to_message_id,
+          is_available: false,
+          fallback: UNAVAILABLE_REPLY_TEXT,
+        };
+      } else {
+        replyTo = {
+          id: origin.id,
+          sender_id: origin.sender_id,
+          sender_name: nameMap.get(origin.sender_id) || 'Sinh viên',
+          content_excerpt: buildMessagePreview(origin),
+          type: origin.image_path ? 'image' : 'text',
+          is_available: true,
+        };
+      }
+    }
+
+    return {
+      ...base,
+      ...agg,
+      reply_to: replyTo,
+    };
+  });
 }
 
 /** Tạo chuỗi preview ngắn gọn cho danh sách hội thoại bên trái. */
@@ -163,10 +294,23 @@ export async function loadActiveConversations(sb, userId, limit = MAX_CONVERSATI
     .slice(0, limit);
 }
 
+/** Tính số tin chưa đọc theo từng hội thoại từ danh sách tin nhắn đã tải sẵn (tránh query lặp). */
+export function computeUnreadByConversation(messageRows, userId, participantMap) {
+  const unreadMap = new Map();
+  for (const row of messageRows ?? []) {
+    if (!row || row.sender_id === userId) continue;
+    const myRead = participantMap.get(row.conversation_id);
+    const readMs = myRead?.last_read_at ? Date.parse(myRead.last_read_at) : null;
+    if (readMs === null || Date.parse(row.created_at) > readMs) {
+      unreadMap.set(row.conversation_id, (unreadMap.get(row.conversation_id) ?? 0) + 1);
+    }
+  }
+  return unreadMap;
+}
+
 /** Tính số tin nhắn chưa đọc của từng hội thoại trong `conversations` cho `userId`. */
 export async function countUnreadByConversation(sb, conversations, userId, participantMap) {
-  const unreadMap = new Map();
-  if (!conversations.length) return unreadMap;
+  if (!conversations.length) return new Map();
 
   const convIds = conversations.map((c) => c.id);
   const { data: rows, error } = await sb
@@ -176,14 +320,7 @@ export async function countUnreadByConversation(sb, conversations, userId, parti
     .neq('sender_id', userId);
   if (error) throw error;
 
-  for (const row of rows ?? []) {
-    const myRead = participantMap.get(row.conversation_id);
-    const readMs = myRead?.last_read_at ? Date.parse(myRead.last_read_at) : null;
-    if (readMs === null || Date.parse(row.created_at) > readMs) {
-      unreadMap.set(row.conversation_id, (unreadMap.get(row.conversation_id) ?? 0) + 1);
-    }
-  }
-  return unreadMap;
+  return computeUnreadByConversation(rows, userId, participantMap);
 }
 
 /** Đếm số hội thoại đang có tin chưa đọc từ đối phương (dùng cho huy hiệu trên Navbar). */

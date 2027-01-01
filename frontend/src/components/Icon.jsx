@@ -67,6 +67,7 @@ const PATHS = {
   arrowLeft: <><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></>,
   plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
   lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  reply: <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
 };
 
 /** @param {{ name: keyof typeof PATHS, size?: number, className?: string }} props */

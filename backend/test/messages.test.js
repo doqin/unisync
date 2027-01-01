@@ -36,6 +36,7 @@ function createMockDb({ readHeadResult = PNG_HEAD } = {}) {
     conversations: [],
     conversation_participants: [],
     messages: [],
+    message_reactions: [],
     notifications: [],
     groups: [{ id: GROUP_ID, name: 'SE347' }],
     group_members: [
@@ -561,28 +562,6 @@ test('FR-SOC-09: ảnh đính kèm kiểm tra magic bytes, dọn ảnh rác, và
   });
 });
 
-test('FR-SOC-09: messageLimiter chặn vượt 60 tin/phút với mã 429', async (t) => {
-  const a = express();
-  a.post('/send', messageLimiter, (_req, res) => res.status(201).json({ ok: true }));
-  const server = a.listen(0, '127.0.0.1');
-  await new Promise((r) => server.once('listening', r));
-  t.after(() => server.close());
-  const base = `http://127.0.0.1:${server.address().port}`;
-
-  const first = await fetch(`${base}/send`, { method: 'POST' });
-  assert.equal(first.status, 201);
-  assert.equal(first.headers.get('ratelimit-limit'), '60');
-  const remaining = Number(first.headers.get('ratelimit-remaining'));
-  assert.ok(remaining >= 0 && remaining < 60);
-
-  for (let i = 0; i < remaining; i += 1) {
-    assert.equal((await fetch(`${base}/send`, { method: 'POST' })).status, 201);
-  }
-  const blocked = await fetch(`${base}/send`, { method: 'POST' });
-  assert.equal(blocked.status, 429);
-  assert.deepEqual(await blocked.json(), { error: 'Quá nhiều yêu cầu, vui lòng thử lại sau' });
-});
-
 test('FR-SOC-08: báo cáo bài đăng & bình luận vi phạm (phân quyền nhóm kín, tự báo cáo, trùng pending, other)', async () => {
   const groupPostId = randomUUID();
   const commentId = randomUUID();
@@ -667,4 +646,127 @@ test('FR-SOC-08: báo cáo bài đăng & bình luận vi phạm (phân quyền n
     assert.equal(cmtsView.status, 200);
     assert.equal(cmtsView.json.items[0].my_report_pending, true);
   });
+});
+
+test('FR-SOC-09: Reaction (thả/đổi/gỡ, chặn tin đã thu hồi) và Reply (tin gốc khác hội thoại, thu hồi tin gốc)', async () => {
+  mock.makeMutual(ALICE, BOB);
+  mock.makeMutual(ALICE, CHARLIE);
+  await withServer(makeApp(mock), async (base) => {
+    const convAB = await reqJson(base, '/api/messages/conversations', { method: 'POST', user: ALICE, body: { peer_id: BOB } });
+    const cidAB = convAB.json.id;
+    const convAC = await reqJson(base, '/api/messages/conversations', { method: 'POST', user: ALICE, body: { peer_id: CHARLIE } });
+    const cidAC = convAC.json.id;
+
+    // Alice gửi tin gốc trong hội thoại A-B
+    const origin = await reqJson(base, `/api/messages/conversations/${cidAB}/messages`, {
+      method: 'POST',
+      user: ALICE,
+      body: { content: 'Tối nay học nhóm 8h nhé' },
+    });
+    assert.equal(origin.status, 201);
+
+    // Bob thả 'like' → Alice thả 'haha' → Bob đổi sang 'love' → Bob gỡ
+    const bobLike = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}/reaction`, {
+      method: 'PUT',
+      user: BOB,
+      body: { reaction: 'like' },
+    });
+    assert.equal(bobLike.status, 200);
+    assert.equal(bobLike.json.my_reaction, 'like');
+    assert.deepEqual(bobLike.json.reaction_counts, { like: 1 });
+    assert.deepEqual(bobLike.json.reactions, [{ user_id: BOB, reaction: 'like' }]);
+
+    const aliceHaha = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}/reaction`, {
+      method: 'PUT',
+      user: ALICE,
+      body: { reaction: 'haha' },
+    });
+    assert.equal(aliceHaha.json.reaction_count, 2);
+    assert.deepEqual(aliceHaha.json.reaction_counts, { like: 1, haha: 1 });
+    assert.equal(aliceHaha.json.reactions.length, 2);
+    assert.ok(aliceHaha.json.reactions.some((r) => r.user_id === BOB && r.reaction === 'like'));
+    assert.ok(aliceHaha.json.reactions.some((r) => r.user_id === ALICE && r.reaction === 'haha'));
+
+    const threadWithReactions = await reqJson(base, `/api/messages/conversations/${cidAB}/messages`, { user: BOB });
+    const originInThread = threadWithReactions.json.items.find((m) => m.id === origin.json.id);
+    assert.equal(originInThread.reactions.length, 2);
+    assert.ok(originInThread.reactions.some((r) => r.user_id === BOB && r.reaction === 'like'));
+    assert.ok(originInThread.reactions.some((r) => r.user_id === ALICE && r.reaction === 'haha'));
+
+    const bobLove = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}/reaction`, {
+      method: 'PUT',
+      user: BOB,
+      body: { reaction: 'love' },
+    });
+    assert.equal(bobLove.json.my_reaction, 'love');
+    assert.deepEqual(bobLove.json.reaction_counts, { haha: 1, love: 1 });
+
+    const bobRemove = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}/reaction`, {
+      method: 'DELETE',
+      user: BOB,
+    });
+    assert.equal(bobRemove.json.my_reaction, null);
+    assert.deepEqual(bobRemove.json.reaction_counts, { haha: 1 });
+
+    // Reply sai hội thoại (dùng origin của A-B trong A-C) → 400
+    const badReply = await reqJson(base, `/api/messages/conversations/${cidAC}/messages`, {
+      method: 'POST',
+      user: ALICE,
+      body: { content: 'Reply chéo', reply_to_message_id: origin.json.id },
+    });
+    assert.equal(badReply.status, 400);
+
+    // Bob reply hợp lệ vào tin gốc của Alice
+    const reply = await reqJson(base, `/api/messages/conversations/${cidAB}/messages`, {
+      method: 'POST',
+      user: BOB,
+      body: { content: 'Ok chốt nhé!', reply_to_message_id: origin.json.id },
+    });
+    assert.equal(reply.status, 201);
+    assert.equal(reply.json.reply_to.is_available, true);
+    assert.equal(reply.json.reply_to.sender_name, 'Nguyễn Đức Huy');
+    assert.equal(reply.json.reply_to.content_excerpt, 'Tối nay học nhóm 8h nhé');
+
+    // Alice thu hồi tin gốc → reply phải hiển thị "Tin nhắn không còn khả dụng" & reaction bị chặn 400
+    const recalled = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}`, {
+      method: 'DELETE',
+      user: ALICE,
+    });
+    assert.equal(recalled.status, 200);
+
+    const reactRecalled = await reqJson(base, `/api/messages/conversations/${cidAB}/messages/${origin.json.id}/reaction`, {
+      method: 'PUT',
+      user: BOB,
+      body: { reaction: 'like' },
+    });
+    assert.equal(reactRecalled.status, 400);
+
+    const threadAfter = await reqJson(base, `/api/messages/conversations/${cidAB}/messages`, { user: BOB });
+    const replyAfter = threadAfter.json.items.find((m) => m.id === reply.json.id);
+    assert.equal(replyAfter.reply_to.is_available, false);
+    assert.equal(replyAfter.reply_to.fallback, 'Tin nhắn không còn khả dụng');
+  });
+});
+
+// Đặt cuối tệp để không làm cạn hạn mức 60 tin/phút chung cho các test gửi tin phía trên.
+test('FR-SOC-09: messageLimiter chặn vượt 60 tin/phút với mã 429', async (t) => {
+  const a = express();
+  a.post('/send', messageLimiter, (_req, res) => res.status(201).json({ ok: true }));
+  const server = a.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const first = await fetch(`${base}/send`, { method: 'POST' });
+  assert.equal(first.status, 201);
+  assert.equal(first.headers.get('ratelimit-limit'), '60');
+  const remaining = Number(first.headers.get('ratelimit-remaining'));
+  assert.ok(remaining >= 0 && remaining < 60);
+
+  for (let i = 0; i < remaining; i += 1) {
+    assert.equal((await fetch(`${base}/send`, { method: 'POST' })).status, 201);
+  }
+  const blocked = await fetch(`${base}/send`, { method: 'POST' });
+  assert.equal(blocked.status, 429);
+  assert.deepEqual(await blocked.json(), { error: 'Quá nhiều yêu cầu, vui lòng thử lại sau' });
 });

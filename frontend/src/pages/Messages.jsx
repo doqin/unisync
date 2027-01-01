@@ -1,4 +1,6 @@
 // Trang nhắn tin trực tiếp 1-1 giữa Mutual (/messages, /messages/:conversationId) – FR-SOC-09.
+// Toàn bộ dữ liệu hội thoại, tin nhắn, thao tác gửi/thu hồi/đã đọc và 1 kênh Realtime duy nhất
+// được quản lý tập trung tại MessagesContext để tái sử dụng với Mini Chat Widget.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Container, Form, Modal } from 'react-bootstrap';
@@ -8,56 +10,21 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorAlert from '../components/ErrorAlert.jsx';
 import Icon from '../components/Icon.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import MessageBubble from '../components/MessageBubble.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { EMPTY_THREAD, useMessages } from '../context/MessagesContext.jsx';
 import { api } from '../lib/api.js';
 import {
   MAX_MESSAGE_LENGTH,
-  MESSAGES_PAGE_LIMIT,
-  RECALLED_TEXT,
-  TYPING_THROTTLE_MS,
-  TYPING_TIMEOUT_MS,
   conversationPreview,
-  createTypingThrottle,
-  encodeMessageCursor,
+  findLastOwnConfirmedId,
   findLastReadMessageId,
-  mergeMessages,
-  parseMessageSegments,
-  setMessageUnreadCount,
 } from '../lib/messages.js';
-import { uploadMessageImage } from '../lib/messageImage.js';
 import { POST_IMAGE_ACCEPT, checkPostImageFile } from '../lib/postImage.js';
-import { supabase } from '../lib/supabase.js';
-import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
+import { formatRelativeTime } from '../lib/time.js';
 import '../styles/messages.css';
 
 const NEAR_BOTTOM_PX = 120;
-
-function MessageText({ text }) {
-  const segments = useMemo(() => parseMessageSegments(text), [text]);
-  return (
-    <span className="dm-bubble-text">
-      {segments.map((seg, idx) => (
-        seg.type === 'link' ? (
-          <a key={idx} href={seg.href} target="_blank" rel="noopener noreferrer">
-            {seg.text}
-          </a>
-        ) : (
-          seg.text
-        )
-      ))}
-    </span>
-  );
-}
-
-function makeClientId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
 
 export default function Messages() {
   const { user } = useAuth();
@@ -67,26 +34,41 @@ export default function Messages() {
   const [searchParams, setSearchParams] = useSearchParams();
   const peerUserParam = searchParams.get('user');
 
-  // Danh sách hội thoại (cột trái)
-  const [conversations, setConversations] = useState([]);
-  const [convLoading, setConvLoading] = useState(true);
-  const [convError, setConvError] = useState(null);
-  const [searchText, setSearchText] = useState('');
+  const {
+    conversations,
+    convLoading,
+    convError,
+    threads,
+    typingByConv,
+    replyingByConv,
+    soundEnabled,
+    toggleSound,
+    setActiveFullPageConvId,
+    setReplyingTo,
+    clearReplyingTo,
+    reactToMessage,
+    loadConversations,
+    ensureConversationWithPeer,
+    loadThread,
+    loadOlderMessages,
+    sendMessage,
+    retryFailedMessage,
+    removeFailedMessage,
+    recallMessage,
+    acquireTyping,
+    releaseTyping,
+    emitTyping,
+    subscribeIncomingMessage,
+  } = useMessages();
 
-  // Hội thoại đang chọn & tin nhắn (cột phải)
-  const [activeConv, setActiveConv] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [msgLoading, setMsgLoading] = useState(false);
-  const [msgError, setMsgError] = useState(null);
-  const [hasMoreOlder, setHasMoreOlder] = useState(false);
-  const [beforeCursor, setBeforeCursor] = useState(null);
-  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [openingPeerError, setOpeningPeerError] = useState(null);
+  const [openingPeer, setOpeningPeer] = useState(false);
 
   // Soạn tin nhắn
   const [draft, setDraft] = useState('');
   const [selectedFile, setSelectedFile] = useState(null); // { file, previewUrl }
   const [sendError, setSendError] = useState('');
-  const [uploadStage, setUploadStage] = useState('');
 
   // Thu hồi & lightbox ảnh
   const [recallTarget, setRecallTarget] = useState(null);
@@ -102,28 +84,44 @@ export default function Messages() {
   const [mutualError, setMutualError] = useState(null);
   const [startingPeerId, setStartingPeerId] = useState(null);
 
-  // Cuộn & Typing indicator
   const [showNewMsgBtn, setShowNewMsgBtn] = useState(false);
-  const [peerTyping, setPeerTyping] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const highlightTimerRef = useRef(null);
 
-  const activeConvId = routeConvId ?? activeConv?.id ?? null;
-  const activeConvIdRef = useRef(activeConvId);
-  const messagesRef = useRef(messages);
+  const activeConvId = routeConvId ?? null;
+  const replyingTo = activeConvId ? (replyingByConv[activeConvId] ?? null) : null;
+  const thread = activeConvId ? (threads[activeConvId] ?? EMPTY_THREAD) : EMPTY_THREAD;
+  const activeConv = thread.conversation
+    ?? (activeConvId ? conversations.find((c) => c.id === activeConvId) ?? null : null);
+  const messages = thread.items ?? [];
+  const msgLoading = openingPeer || (Boolean(activeConvId) && thread.loading && messages.length === 0);
+  const msgError = openingPeerError ?? thread.error;
+  const peerTyping = activeConvId ? Boolean(typingByConv[activeConvId]) : false;
+
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
   const selectedFileRef = useRef(selectedFile);
   const nearBottomRef = useRef(true);
-  const typingTimerRef = useRef(null);
-  const typingChannelRef = useRef(null);
-  const typingThrottleRef = useRef(createTypingThrottle(TYPING_THROTTLE_MS));
-  const convSearchSeqRef = useRef(0);
+  const searchTextRef = useRef(searchText);
 
-  useEffect(() => { activeConvIdRef.current = activeConvId; }, [activeConvId]);
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => { searchTextRef.current = searchText; }, [searchText]);
   useEffect(() => { selectedFileRef.current = selectedFile; }, [selectedFile]);
   useEffect(() => () => {
     if (selectedFileRef.current?.previewUrl) URL.revokeObjectURL(selectedFileRef.current.previewUrl);
-    clearTimeout(typingTimerRef.current);
+    clearTimeout(highlightTimerRef.current);
+  }, []);
+
+  const jumpToMessage = useCallback((targetId) => {
+    if (!targetId || !scrollRef.current) return;
+    const el = scrollRef.current.querySelector(`[data-msg-id="${targetId}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(null);
+    clearTimeout(highlightTimerRef.current);
+    requestAnimationFrame(() => {
+      setHighlightedMsgId(targetId);
+      highlightTimerRef.current = setTimeout(() => setHighlightedMsgId(null), 1650);
+    });
   }, []);
 
   const isNearBottom = useCallback(() => {
@@ -140,198 +138,94 @@ export default function Messages() {
     setShowNewMsgBtn(false);
   }, []);
 
-  // Tải danh sách hội thoại có tin nhắn
-  const loadConversations = useCallback(async (q = '', { silent = false } = {}) => {
-    const seq = ++convSearchSeqRef.current;
-    if (!silent) {
-      setConvLoading(true);
-      setConvError(null);
-    }
-    try {
-      const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-      const res = await api(`/messages/conversations${qs}`);
-      if (seq !== convSearchSeqRef.current) return;
-      setConversations(res?.items ?? []);
-      if (typeof res?.unread_conversations === 'number') {
-        setMessageUnreadCount(res.unread_conversations);
-      }
-    } catch (err) {
-      if (seq !== convSearchSeqRef.current) return;
-      if (!silent) setConvError(err);
-    } finally {
-      if (!silent && seq === convSearchSeqRef.current) setConvLoading(false);
-    }
-  }, []);
-
+  // Tìm kiếm hội thoại ở cột trái (dùng chung loadConversations từ Context)
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadConversations(searchText, { silent: conversations.length > 0 && Boolean(searchText) });
+      loadConversations(searchText, { silent: conversations.length > 0 });
     }, searchText ? 220 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText, loadConversations]);
 
-  // Đánh dấu đã đọc một hội thoại (chỉ gọi khi tab đang hiển thị)
-  const markConversationRead = useCallback(async (convId, lastReadMessageId = null) => {
-    if (!convId || document.visibilityState !== 'visible') return;
-    try {
-      const body = lastReadMessageId ? { last_read_message_id: lastReadMessageId } : {};
-      const res = await api(`/messages/conversations/${convId}/read`, { method: 'PATCH', body });
-      if (typeof res?.unread_conversations === 'number') {
-        setMessageUnreadCount(res.unread_conversations);
-      }
-      setConversations((prev) => prev.map((c) => (
-        c.id === convId
-          ? {
-              ...c,
-              unread_count: 0,
-              my_last_read_message_id: res.last_read_message_id ?? c.my_last_read_message_id,
-              my_last_read_at: res.last_read_at ?? c.my_last_read_at,
-            }
-          : c
-      )));
-      setActiveConv((cur) => (cur && cur.id === convId
-        ? {
-            ...cur,
-            my_last_read_message_id: res.last_read_message_id ?? cur.my_last_read_message_id,
-            my_last_read_at: res.last_read_at ?? cur.my_last_read_at,
-          }
-        : cur));
-    } catch {
-      // Bỏ qua lỗi mạng nhẹ khi đánh dấu đã đọc; lần focus/reconnect tiếp theo sẽ đồng bộ lại.
+  // Khi rời trang /messages, xóa bộ lọc tìm kiếm (nếu đang lọc) để badge & menu nhanh luôn thấy đủ hội thoại.
+  useEffect(() => () => {
+    if (searchTextRef.current.trim()) {
+      loadConversations('', { silent: true });
     }
-  }, []);
+  }, [loadConversations]);
 
-  // Mở hoặc tạo hội thoại theo ?user=<peerId> (từ nút Nhắn tin trên trang hồ sơ)
+  // Thông báo cho MessagesContext biết đang xem hội thoại nào trên trang chính (và đăng ký typing không trùng lặp)
+  useEffect(() => {
+    setActiveFullPageConvId(activeConvId);
+    if (!activeConvId) return () => setActiveFullPageConvId(null);
+    acquireTyping(activeConvId);
+    return () => {
+      releaseTyping(activeConvId);
+      setActiveFullPageConvId(null);
+    };
+  }, [activeConvId, setActiveFullPageConvId, acquireTyping, releaseTyping]);
+
+  // Mở hoặc tạo hội thoại theo ?user=<peerId> (từ nút Nhắn tin trên trang hồ sơ mobile)
   const openWithPeer = useCallback(async (peerId) => {
     if (!peerId) return;
-    setMsgLoading(true);
-    setMsgError(null);
+    setOpeningPeer(true);
+    setOpeningPeerError(null);
     try {
-      const conv = await api('/messages/conversations', {
-        method: 'POST',
-        body: { peer_id: peerId },
-      });
-      setActiveConv(conv);
+      const conv = await ensureConversationWithPeer(peerId);
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('user');
       setSearchParams(nextParams, { replace: true });
       navigate(`/messages/${conv.id}`, { replace: true });
     } catch (err) {
-      setMsgError(err);
-      setMsgLoading(false);
+      setOpeningPeerError(err);
+    } finally {
+      setOpeningPeer(false);
     }
-  }, [navigate, searchParams, setSearchParams]);
+  }, [ensureConversationWithPeer, navigate, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (peerUserParam) openWithPeer(peerUserParam);
   }, [peerUserParam, openWithPeer]);
 
   // Tải 30 tin mới nhất khi chuyển hội thoại
-  const loadThread = useCallback(async (convId) => {
-    if (!convId) {
-      setActiveConv(null);
-      setMessages([]);
-      setHasMoreOlder(false);
-      setBeforeCursor(null);
-      return;
-    }
-    setMsgLoading(true);
-    setMsgError(null);
-    setSendError('');
-    setPeerTyping(false);
-    setShowNewMsgBtn(false);
-    clearTimeout(typingTimerRef.current);
-
-    try {
-      const res = await api(`/messages/conversations/${convId}/messages?limit=${MESSAGES_PAGE_LIMIT}`);
-      if (activeConvIdRef.current !== convId) return;
-      setActiveConv(res.conversation);
-      const items = res.items ?? [];
-      setMessages(items);
-      setHasMoreOlder(Boolean(res.has_more));
-      setBeforeCursor(res.next_before_cursor ?? null);
-      requestAnimationFrame(() => scrollToBottom('auto'));
-
-      const latest = items[items.length - 1];
-      if (latest) markConversationRead(convId, latest.id);
-    } catch (err) {
-      if (activeConvIdRef.current !== convId) return;
-      setMsgError(err);
-    } finally {
-      if (activeConvIdRef.current === convId) setMsgLoading(false);
-    }
-  }, [markConversationRead, scrollToBottom]);
-
   useEffect(() => {
-    if (routeConvId) loadThread(routeConvId);
-    else if (!peerUserParam) {
-      setActiveConv(null);
-      setMessages([]);
-      setHasMoreOlder(false);
-      setBeforeCursor(null);
-    }
-  }, [routeConvId, peerUserParam, loadThread]);
+    if (!activeConvId) return;
+    setSendError('');
+    setShowNewMsgBtn(false);
+    setOpeningPeerError(null);
+    loadThread(activeConvId)
+      .then(() => requestAnimationFrame(() => scrollToBottom('auto')))
+      .catch(() => {});
+  }, [activeConvId, loadThread, scrollToBottom]);
 
-  // Resync tin nhắn mới hơn mốc cuối hiện có (dùng khi reconnect, focus tab, hoặc nhận tin có ảnh qua Realtime)
-  const resyncLatestMessages = useCallback(async (convId) => {
-    if (!convId || activeConvIdRef.current !== convId) return;
-    const confirmed = messagesRef.current.filter((m) => m.id && m.local_status !== 'sending' && m.local_status !== 'failed');
-    const last = confirmed[confirmed.length - 1];
-    const afterCursor = last ? encodeMessageCursor(last) : null;
-    try {
-      const qs = afterCursor
-        ? `after=${encodeURIComponent(afterCursor)}&limit=100`
-        : `limit=${MESSAGES_PAGE_LIMIT}`;
-      const res = await api(`/messages/conversations/${convId}/messages?${qs}`);
-      if (activeConvIdRef.current !== convId) return;
-      setActiveConv(res.conversation);
-      const incoming = res.items ?? [];
-      if (incoming.length) {
-        const shouldAutoScroll = nearBottomRef.current || incoming.some((m) => m.sender_id === myId);
-        setMessages((prev) => mergeMessages(prev, incoming));
-        if (shouldAutoScroll) {
-          requestAnimationFrame(() => scrollToBottom('smooth'));
-        } else {
-          setShowNewMsgBtn(true);
-        }
-        const newest = incoming[incoming.length - 1];
-        if (newest?.sender_id !== myId && document.visibilityState === 'visible') {
-          markConversationRead(convId, newest.id);
-        }
+  // Tự cuộn hoặc hiện nút "Tin nhắn mới ↓" khi có tin đến từ MessagesContext
+  useEffect(() => {
+    if (!activeConvId) return undefined;
+    return subscribeIncomingMessage((ev) => {
+      if (ev.conversationId !== activeConvId) return;
+      if (nearBottomRef.current || ev.fromMe) {
+        requestAnimationFrame(() => scrollToBottom('smooth'));
+      } else {
+        setShowNewMsgBtn(true);
       }
-    } catch {
-      // Im lặng để không làm gián đoạn phiên chat khi mạng chập chờn.
-    }
-  }, [markConversationRead, myId, scrollToBottom]);
+    });
+  }, [activeConvId, subscribeIncomingMessage, scrollToBottom]);
 
   // Tải tin nhắn cũ hơn và giữ nguyên vị trí cuộn
-  const loadOlderMessages = useCallback(async () => {
-    if (!activeConvId || !hasMoreOlder || !beforeCursor || loadingOlder) return;
+  const handleLoadOlder = useCallback(async () => {
+    if (!activeConvId || !thread.hasMoreOlder || thread.loadingOlder) return;
     const el = scrollRef.current;
     const prevHeight = el?.scrollHeight ?? 0;
     const prevTop = el?.scrollTop ?? 0;
-
-    setLoadingOlder(true);
-    try {
-      const res = await api(
-        `/messages/conversations/${activeConvId}/messages?before=${encodeURIComponent(beforeCursor)}&limit=${MESSAGES_PAGE_LIMIT}`,
-      );
-      if (activeConvIdRef.current !== activeConvId) return;
-      setMessages((prev) => mergeMessages(res.items ?? [], prev));
-      setHasMoreOlder(Boolean(res.has_more));
-      setBeforeCursor(res.next_before_cursor ?? null);
+    const res = await loadOlderMessages(activeConvId);
+    if (res?.loaded) {
       requestAnimationFrame(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight - prevHeight + prevTop;
         }
       });
-    } catch {
-      // Cho phép người dùng bấm tải lại.
-    } finally {
-      setLoadingOlder(false);
     }
-  }, [activeConvId, beforeCursor, hasMoreOlder, loadingOlder]);
+  }, [activeConvId, loadOlderMessages, thread.hasMoreOlder, thread.loadingOlder]);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -339,158 +233,12 @@ export default function Messages() {
     const near = isNearBottom();
     nearBottomRef.current = near;
     if (near) setShowNewMsgBtn(false);
-    if (el.scrollTop < 60 && hasMoreOlder && !loadingOlder && !msgLoading) {
-      loadOlderMessages();
+    if (el.scrollTop < 60 && thread.hasMoreOlder && !thread.loadingOlder && !msgLoading) {
+      handleLoadOlder();
     }
-  }, [hasMoreOlder, isNearBottom, loadOlderMessages, loadingOlder, msgLoading]);
+  }, [handleLoadOlder, isNearBottom, msgLoading, thread.hasMoreOlder, thread.loadingOlder]);
 
-  // ───────── Supabase Realtime: postgres_changes (tin mới, thu hồi, đã xem) ─────────
-  useEffect(() => {
-    if (!myId) return undefined;
-
-    const channel = supabase
-      .channel(`dm-sync:${myId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
-        const row = payload?.new;
-        if (!row?.conversation_id) return;
-
-        // Cập nhật danh sách hội thoại & unread badge từ server (đảm bảo đúng quyền & preview)
-        loadConversations(searchText, { silent: true });
-
-        if (row.conversation_id === activeConvIdRef.current) {
-          setPeerTyping(false);
-          clearTimeout(typingTimerRef.current);
-
-          // Payload Realtime chứa image_path (chưa có signed URL) → resync REST để lấy signed URL ảnh hợp lệ.
-          if (row.image_path) {
-            resyncLatestMessages(row.conversation_id);
-            return;
-          }
-
-          const shouldScroll = nearBottomRef.current || row.sender_id === myId;
-          setMessages((prev) => mergeMessages(prev, [{
-            ...row,
-            image_url: null,
-            has_image: Boolean(row.image_path),
-            is_recalled: Boolean(row.recalled_at),
-          }]));
-          if (shouldScroll) {
-            requestAnimationFrame(() => scrollToBottom('smooth'));
-          } else {
-            setShowNewMsgBtn(true);
-          }
-
-          if (row.sender_id !== myId && document.visibilityState === 'visible') {
-            markConversationRead(row.conversation_id, row.id);
-          }
-        }
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (payload) => {
-        const row = payload?.new;
-        if (!row?.conversation_id) return;
-        loadConversations(searchText, { silent: true });
-
-        if (row.conversation_id === activeConvIdRef.current) {
-          const isRecalled = Boolean(row.recalled_at);
-          setMessages((prev) => prev.map((m) => (
-            m.id === row.id
-              ? {
-                  ...m,
-                  content: isRecalled ? null : row.content,
-                  image_url: isRecalled ? null : m.image_url,
-                  has_image: !isRecalled && Boolean(row.image_path),
-                  is_recalled: isRecalled,
-                  recalled_at: row.recalled_at,
-                }
-              : m
-          )));
-        }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, (payload) => {
-        const row = payload?.new;
-        if (!row?.conversation_id) return;
-
-        if (row.user_id === myId) {
-          // Đồng bộ đa tab khi tài khoản này đọc tin ở tab khác
-          loadConversations(searchText, { silent: true });
-        } else if (row.conversation_id === activeConvIdRef.current) {
-          setActiveConv((cur) => (cur && cur.id === row.conversation_id
-            ? {
-                ...cur,
-                peer_last_read_message_id: row.last_read_message_id ?? cur.peer_last_read_message_id,
-                peer_last_read_at: row.last_read_at ?? cur.peer_last_read_at,
-              }
-            : cur));
-        }
-      })
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED' && activeConvIdRef.current) {
-          resyncLatestMessages(activeConvIdRef.current);
-          loadConversations(searchText, { silent: true });
-        }
-      });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [myId, searchText, loadConversations, markConversationRead, resyncLatestMessages, scrollToBottom]);
-
-  // ───────── Supabase Realtime Broadcast: chỉ báo Đang nhập (không ghi DB) ─────────
-  useEffect(() => {
-    typingThrottleRef.current.reset();
-    setPeerTyping(false);
-    clearTimeout(typingTimerRef.current);
-
-    if (!activeConvId || !myId) {
-      typingChannelRef.current = null;
-      return undefined;
-    }
-
-    const ch = supabase
-      .channel(`dm-typing:${activeConvId}`, { config: { broadcast: { self: false } } })
-      .on('broadcast', { event: 'typing' }, ({ payload }) => {
-        if (!payload || payload.user_id === myId) return;
-        setPeerTyping(true);
-        clearTimeout(typingTimerRef.current);
-        typingTimerRef.current = setTimeout(() => setPeerTyping(false), TYPING_TIMEOUT_MS);
-      })
-      .subscribe();
-
-    typingChannelRef.current = ch;
-    return () => {
-      typingChannelRef.current = null;
-      supabase.removeChannel(ch);
-    };
-  }, [activeConvId, myId]);
-
-  const emitTyping = useCallback(() => {
-    if (!typingChannelRef.current || !myId || !activeConv?.can_send) return;
-    if (!typingThrottleRef.current.shouldSend()) return;
-    typingChannelRef.current.send({
-      type: 'broadcast',
-      event: 'typing',
-      payload: { user_id: myId, at: Date.now() },
-    }).catch(() => {});
-  }, [activeConv?.can_send, myId]);
-
-  // Tự resync khi có mạng trở lại hoặc quay lại tab
-  useEffect(() => {
-    const syncAll = () => {
-      if (document.visibilityState !== 'visible') return;
-      loadConversations(searchText, { silent: true });
-      if (activeConvIdRef.current) resyncLatestMessages(activeConvIdRef.current);
-    };
-    window.addEventListener('online', syncAll);
-    window.addEventListener('focus', syncAll);
-    document.addEventListener('visibilitychange', syncAll);
-    return () => {
-      window.removeEventListener('online', syncAll);
-      window.removeEventListener('focus', syncAll);
-      document.removeEventListener('visibilitychange', syncAll);
-    };
-  }, [loadConversations, resyncLatestMessages, searchText]);
-
-  // ───────── Chọn ảnh & gửi tin nhắn (optimistic + idempotency client_msg_id) ─────────
+  // ───────── Chọn ảnh & gửi tin nhắn ─────────
   const clearSelectedFile = useCallback(() => {
     if (selectedFileRef.current?.previewUrl) URL.revokeObjectURL(selectedFileRef.current.previewUrl);
     setSelectedFile(null);
@@ -511,55 +259,6 @@ export default function Messages() {
     setSelectedFile({ file, previewUrl: URL.createObjectURL(file) });
   };
 
-  const performSend = useCallback(async ({ convId, clientMsgId, content, fileObj, previewUrl }) => {
-    try {
-      let imagePath = null;
-      if (fileObj) {
-        imagePath = await uploadMessageImage(convId, fileObj, (stage) => {
-          if (stage === 'compress') setUploadStage('Đang nén ảnh…');
-          else if (stage === 'url') setUploadStage('Đang chuẩn bị…');
-          else setUploadStage('Đang tải ảnh…');
-        });
-      }
-      setUploadStage('');
-      const saved = await api(`/messages/conversations/${convId}/messages`, {
-        method: 'POST',
-        body: {
-          content: content || null,
-          image_path: imagePath,
-          client_msg_id: clientMsgId,
-        },
-      });
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setMessages((prev) => mergeMessages(prev, [{ ...saved, local_status: 'sent', _retry: undefined }]));
-      loadConversations(searchText, { silent: true });
-    } catch (err) {
-      setUploadStage('');
-      if (err?.status === 403) {
-        setActiveConv((cur) => (cur && cur.id === convId
-          ? {
-              ...cur,
-              can_send: false,
-              block_message: err.message || 'Bạn không thể gửi tin nhắn trong hội thoại này',
-            }
-          : cur));
-        setSendError(err.message || 'Bạn không thể gửi tin nhắn trong hội thoại này');
-        setMessages((prev) => prev.filter((m) => m.client_msg_id !== clientMsgId));
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        return;
-      }
-      setMessages((prev) => prev.map((m) => (
-        m.client_msg_id === clientMsgId
-          ? {
-              ...m,
-              local_status: 'failed',
-              error_message: err?.message || 'Gửi thất bại',
-            }
-          : m
-      )));
-    }
-  }, [loadConversations, searchText]);
-
   const handleSend = async (e) => {
     e?.preventDefault?.();
     if (!activeConvId || !activeConv?.can_send) return;
@@ -572,58 +271,20 @@ export default function Messages() {
     }
 
     setSendError('');
-    const clientMsgId = makeClientId();
-    const optimistic = {
-      id: null,
-      conversation_id: activeConvId,
-      sender_id: myId,
-      client_msg_id: clientMsgId,
-      content: text || null,
-      image_url: picked?.previewUrl ?? null,
-      has_image: Boolean(picked),
-      is_recalled: false,
-      created_at: new Date().toISOString(),
-      local_status: 'sending',
-      _retry: { convId: activeConvId, content: text, fileObj: picked?.file ?? null, previewUrl: picked?.previewUrl ?? null },
-    };
-
     setDraft('');
-    // Giữ previewUrl sống tới khi gửi xong hoặc xóa tin thất bại.
     setSelectedFile(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
-    typingThrottleRef.current.reset();
 
-    setMessages((prev) => mergeMessages(prev, [optimistic]));
-    requestAnimationFrame(() => scrollToBottom('smooth'));
-
-    await performSend({
+    const result = await sendMessage({
       convId: activeConvId,
-      clientMsgId,
       content: text,
       fileObj: picked?.file ?? null,
       previewUrl: picked?.previewUrl ?? null,
+      replyTo: replyingTo,
     });
-  };
-
-  const handleRetryFailed = (msg) => {
-    if (!msg?._retry) return;
-    setMessages((prev) => prev.map((m) => (
-      m.client_msg_id === msg.client_msg_id
-        ? { ...m, local_status: 'sending', error_message: '' }
-        : m
-    )));
-    performSend({
-      convId: msg._retry.convId,
-      clientMsgId: msg.client_msg_id,
-      content: msg._retry.content,
-      fileObj: msg._retry.fileObj,
-      previewUrl: msg._retry.previewUrl,
-    });
-  };
-
-  const handleRemoveFailed = (msg) => {
-    if (msg?._retry?.previewUrl) URL.revokeObjectURL(msg._retry.previewUrl);
-    setMessages((prev) => prev.filter((m) => m.client_msg_id !== msg.client_msg_id));
+    if (result?.forbidden) {
+      setSendError(result.error?.message || 'Bạn không thể gửi tin nhắn trong hội thoại này');
+    }
   };
 
   // ───────── Thu hồi tin nhắn ─────────
@@ -632,12 +293,8 @@ export default function Messages() {
     setRecalling(true);
     setRecallError('');
     try {
-      const updated = await api(`/messages/conversations/${activeConvId}/messages/${recallTarget.id}`, {
-        method: 'DELETE',
-      });
-      setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...updated, local_status: 'sent' } : m)));
+      await recallMessage(activeConvId, recallTarget.id);
       setRecallTarget(null);
-      loadConversations(searchText, { silent: true });
     } catch (err) {
       setRecallError(err?.message || 'Chưa thu hồi được tin nhắn');
     } finally {
@@ -670,13 +327,9 @@ export default function Messages() {
     setStartingPeerId(peerId);
     setMutualError(null);
     try {
-      const conv = await api('/messages/conversations', {
-        method: 'POST',
-        body: { peer_id: peerId },
-      });
+      const conv = await ensureConversationWithPeer(peerId);
       setShowNewModal(false);
       setMutualQuery('');
-      setActiveConv(conv);
       navigate(`/messages/${conv.id}`);
     } catch (err) {
       setMutualError(err);
@@ -695,15 +348,10 @@ export default function Messages() {
     [messages, myId, activeConv?.peer_last_read_at, activeConv?.peer_last_read_message_id],
   );
 
-  const lastOwnConfirmedId = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
-      if (m.sender_id === myId && m.id && m.local_status !== 'sending' && m.local_status !== 'failed') {
-        return m.id;
-      }
-    }
-    return null;
-  }, [messages, myId]);
+  const lastOwnConfirmedId = useMemo(
+    () => findLastOwnConfirmedId(messages, myId),
+    [messages, myId],
+  );
 
   const peerName = activeConv?.peer?.full_name || 'Sinh viên';
   const showComposer = Boolean(activeConv && activeConv.can_send);
@@ -715,16 +363,29 @@ export default function Messages() {
         <aside className="dm-sidebar" aria-label="Danh sách hội thoại">
           <div className="dm-sidebar-head">
             <h1 className="dm-sidebar-title">Tin nhắn</h1>
-            <Button
-              type="button"
-              size="sm"
-              variant="primary"
-              className="dm-new-btn"
-              onClick={() => { setMutualQuery(''); setShowNewModal(true); }}
-            >
-              <Icon name="plus" size={16} />
-              <span>Mới</span>
-            </Button>
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                style={{ width: 32, height: 32, padding: 0, borderRadius: '999px' }}
+                onClick={toggleSound}
+                aria-label={soundEnabled ? 'Tắt âm báo tin nhắn' : 'Bật âm báo tin nhắn'}
+                aria-pressed={soundEnabled}
+                title={soundEnabled ? 'Đang bật âm báo (bấm để tắt)' : 'Đang tắt âm báo (bấm để bật)'}
+              >
+                <Icon name={soundEnabled ? 'volume' : 'volumeOff'} size={16} />
+              </button>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                className="dm-new-btn"
+                onClick={() => { setMutualQuery(''); setShowNewModal(true); }}
+              >
+                <Icon name="plus" size={16} />
+                <span>Mới</span>
+              </Button>
+            </div>
           </div>
 
           <div className="dm-search-wrap">
@@ -743,7 +404,7 @@ export default function Messages() {
 
           <div className="dm-conv-list">
             <AsyncState
-              loading={convLoading}
+              loading={convLoading && conversations.length === 0}
               error={convError}
               empty={conversations.length === 0}
               onRetry={() => loadConversations(searchText)}
@@ -860,16 +521,16 @@ export default function Messages() {
                   onRetry={() => (peerUserParam ? openWithPeer(peerUserParam) : loadThread(activeConvId))}
                   errorTitle="Không tải được cuộc trò chuyện"
                 >
-                  {hasMoreOlder && (
+                  {thread.hasMoreOlder && (
                     <div className="dm-load-older">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline-secondary"
-                        disabled={loadingOlder}
-                        onClick={loadOlderMessages}
+                        disabled={thread.loadingOlder}
+                        onClick={handleLoadOlder}
                       >
-                        {loadingOlder ? <LoadingSpinner inline label="Đang tải…" /> : 'Tải tin nhắn cũ hơn'}
+                        {thread.loadingOlder ? <LoadingSpinner inline label="Đang tải…" /> : 'Tải tin nhắn cũ hơn'}
                       </Button>
                     </div>
                   )}
@@ -884,95 +545,32 @@ export default function Messages() {
                     </div>
                   )}
 
-                  {messages.map((msg) => {
-                    const isMine = msg.sender_id === myId;
-                    const key = msg.id || msg.client_msg_id;
-                    const isFailed = msg.local_status === 'failed';
-                    const isSending = msg.local_status === 'sending';
-                    const showSeen = isMine && msg.id && msg.id === lastReadMessageId;
-                    const showSent = isMine && !showSeen && !isFailed && !isSending && msg.id === lastOwnConfirmedId;
-
-                    return (
-                      <div key={key} className={`dm-msg-row${isMine ? ' is-mine' : ' is-peer'}`}>
-                        <div className="dm-msg-line">
-                          <div
-                            className={`dm-bubble${msg.is_recalled ? ' is-recalled' : ''}${isFailed ? ' is-failed' : ''}`}
-                            title={formatFullDateTime(msg.created_at)}
-                          >
-                            {msg.is_recalled ? (
-                              RECALLED_TEXT
-                            ) : (
-                              <>
-                                {msg.image_url && (
-                                  <button
-                                    type="button"
-                                    className="dm-bubble-image-btn"
-                                    onClick={() => setLightboxUrl(msg.image_url)}
-                                    aria-label="Phóng to ảnh đính kèm"
-                                  >
-                                    <img
-                                      src={msg.image_url}
-                                      alt="Ảnh đính kèm trong tin nhắn"
-                                      className="dm-bubble-img"
-                                      loading="lazy"
-                                    />
-                                  </button>
-                                )}
-                                {msg.content && <MessageText text={msg.content} />}
-                              </>
-                            )}
-                          </div>
-
-                          {isMine && msg.id && !msg.is_recalled && !isSending && !isFailed && (
-                            <button
-                              type="button"
-                              className="dm-recall-btn"
-                              title="Thu hồi tin nhắn"
-                              aria-label="Thu hồi tin nhắn"
-                              onClick={() => { setRecallError(''); setRecallTarget(msg); }}
-                            >
-                              <Icon name="undo" size={15} />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="dm-msg-meta">
-                          <time dateTime={msg.created_at}>{formatRelativeTime(msg.created_at)}</time>
-                          {isSending && <span>· {uploadStage || 'Đang gửi…'}</span>}
-                          {isFailed && (
-                            <>
-                              <span className="dm-status-failed">· Gửi thất bại</span>
-                              <button
-                                type="button"
-                                className="dm-inline-action"
-                                onClick={() => handleRetryFailed(msg)}
-                              >
-                                Thử lại
-                              </button>
-                              <button
-                                type="button"
-                                className="dm-inline-action is-danger"
-                                onClick={() => handleRemoveFailed(msg)}
-                              >
-                                Xóa
-                              </button>
-                            </>
-                          )}
-                          {showSent && <span>· Đã gửi</span>}
-                          {showSeen && <span className="dm-status-seen">· Đã xem</span>}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {peerTyping && (
-                    <div className="dm-typing-row" role="status" aria-live="polite">
-                      <span className="dm-typing-dots" aria-hidden="true">
-                        <span /><span /><span />
-                      </span>
-                      <span>{peerName} đang nhập…</span>
-                    </div>
-                  )}
+                  {messages.map((msg, idx) => (
+                    <MessageBubble
+                      key={msg.id || msg.client_msg_id}
+                      msg={msg}
+                      isMine={msg.sender_id === myId}
+                      myUserId={myId}
+                      peer={activeConv?.peer ?? null}
+                      isLastRead={Boolean(msg.id && msg.id === lastReadMessageId)}
+                      isLastOwnConfirmed={Boolean(msg.id && msg.id === lastOwnConfirmedId)}
+                      isLatest={idx === messages.length - 1}
+                      uploadStage={thread.uploadStage}
+                      canInteract={showComposer}
+                      highlighted={Boolean(msg.id && msg.id === highlightedMsgId)}
+                      onReply={(m) => setReplyingTo(
+                        activeConvId,
+                        m,
+                        m.sender_id === myId ? 'Bạn' : peerName,
+                      )}
+                      onReact={(m, reactionType) => reactToMessage(activeConvId, m.id, reactionType)}
+                      onJumpToMessage={jumpToMessage}
+                      onRecall={(m) => { setRecallError(''); setRecallTarget(m); }}
+                      onRetry={(m) => retryFailedMessage(activeConvId, m)}
+                      onRemoveFailed={(m) => removeFailedMessage(activeConvId, m)}
+                      onPreviewImage={setLightboxUrl}
+                    />
+                  ))}
                 </AsyncState>
               </div>
 
@@ -985,6 +583,37 @@ export default function Messages() {
                   <span>Tin nhắn mới</span>
                   <Icon name="arrowDown" size={14} />
                 </button>
+              )}
+
+              {activeConv && activeConv.can_send && peerTyping && (
+                <div className="dm-typing-row" role="status" aria-live="polite">
+                  <span className="dm-typing-dots" aria-hidden="true">
+                    <span /><span /><span />
+                  </span>
+                  <span>{peerName} đang nhập…</span>
+                </div>
+              )}
+
+              {activeConv && activeConv.can_send && replyingTo && (
+                <div className="dm-reply-bar" role="status">
+                  <div className="dm-reply-bar-content">
+                    <span className="dm-reply-bar-title">
+                      Đang trả lời <strong>{replyingTo.sender_name}</strong>
+                    </span>
+                    <span className="dm-reply-bar-text">
+                      {replyingTo.content_excerpt || (replyingTo.type === 'image' ? '[Hình ảnh]' : '')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="dm-reply-bar-close"
+                    aria-label="Hủy trả lời"
+                    title="Hủy trả lời"
+                    onClick={() => clearReplyingTo(activeConvId)}
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </div>
               )}
 
               {activeConv && !activeConv.can_send ? (
@@ -1043,7 +672,7 @@ export default function Messages() {
                       onChange={(e) => {
                         setDraft(e.target.value);
                         if (sendError) setSendError('');
-                        if (e.target.value.trim()) emitTyping();
+                        if (e.target.value.trim()) emitTyping(activeConvId);
                       }}
                       onKeyDown={(e) => {
                         if (

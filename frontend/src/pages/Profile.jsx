@@ -173,6 +173,17 @@ export default function Profile() {
                       ) : (
                         <>
                           {profile.is_mutual && <MutualBadge className="profile-mutual-badge" />}
+                          {profile.is_mutual && (
+                            <Button
+                              as={Link}
+                              to={`/messages?user=${profile.id}`}
+                              variant="outline-primary"
+                              className="profile-edit d-inline-flex align-items-center justify-content-center gap-2"
+                            >
+                              <Icon name="message" size={18} />
+                              <span>Nhắn tin</span>
+                            </Button>
+                          )}
                           <FollowButton
                             userId={profile.id}
                             fullName={profile.full_name}

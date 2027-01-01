@@ -23,6 +23,7 @@ import StudyLeaderboard from './pages/StudyLeaderboard.jsx';
 import Teamups from './pages/Teamups.jsx';
 import TeamupDetail from './pages/TeamupDetail.jsx';
 import Notifications from './pages/Notifications.jsx';
+import Messages from './pages/Messages.jsx';
 import Search from './pages/Search.jsx';
 import Admin from './pages/Admin.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -57,6 +58,8 @@ export default function App() {
           <Route path="/teamups" element={<Teamups />} />
           <Route path="/teamups/:id" element={<TeamupDetail />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/messages/:conversationId" element={<Messages />} />
           <Route path="/search" element={<Search />} />
           <Route path="/admin" element={<Admin />} />
         </Route>

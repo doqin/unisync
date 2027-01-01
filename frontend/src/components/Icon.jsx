@@ -47,6 +47,26 @@ const PATHS = {
     </>
   ),
   flame:<path d="M12 2.5c.6 3.2 2.1 5 3.8 6.7 1.5 1.5 2.7 3.3 2.7 5.8a6.5 6.5 0 0 1-13 0c0-2 .8-3.6 2-4.8.3 1.7 1.1 2.8 2.4 3.3-.6-3.9.1-7.8 2.1-11z" />,
+  message: (
+    <>
+      <path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L4 20.5l1.2-4.1A8.5 8.5 0 1 1 21 12Z" />
+      <path d="M8.5 12h.01" /><path d="M12 12h.01" /><path d="M15.5 12h.01" />
+    </>
+  ),
+  send: <><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></>,
+  image: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="m21 15-5-5L5 21" />
+    </>
+  ),
+  flag: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><path d="M4 22v-7" /></>,
+  undo: <><path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" /></>,
+  arrowDown: <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>,
+  arrowLeft: <><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></>,
+  plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+  lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
 };
 
 /** @param {{ name: keyof typeof PATHS, size?: number, className?: string }} props */

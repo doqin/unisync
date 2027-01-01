@@ -57,6 +57,7 @@ import {
   createNotifications,
   notifyMentionedUsers,
 } from '../lib/notifications.js';
+import { createContentReport, reportBodySchema } from '../lib/reports.js';
 
 const postIdParam = z.object({ id: z.uuid('Bài đăng không hợp lệ') });
 
@@ -933,6 +934,55 @@ export function createPostsRouter({ db = supabaseAdmin, readHead = readImageHead
       const { error } = await sb.from('comments').delete().eq('id', comment.id);
       if (error) throw error;
       res.status(204).end();
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-SOC-08: Báo cáo bài đăng vi phạm (ghi vào bảng `reports` dùng chung với FR-DOC-10 / FR-ADM-04).
+  r.post('/:id/report', validate({ params: postIdParam, body: reportBodySchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const post = await loadPost(sb, req.params.id);
+      await assertPostAccess(sb, post, req.user.id, req.profile);
+      if (post.author_id === req.user.id) {
+        throw badRequest('Không thể báo cáo bài đăng của chính bạn');
+      }
+
+      const data = await createContentReport(sb, {
+        targetType: 'post',
+        targetId: post.id,
+        reporterId: req.user.id,
+        reason: req.body.reason,
+        detail: req.body.detail,
+        duplicateMessage: 'Bạn đã báo cáo bài đăng này, quản trị viên đang xem xét',
+      });
+      res.status(201).json(data);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-SOC-08: Báo cáo bình luận vi phạm.
+  r.post('/:id/comments/:commentId/report', validate({ params: commentParams, body: reportBodySchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const post = await loadPost(sb, req.params.id);
+      await assertPostAccess(sb, post, req.user.id, req.profile);
+      const comment = await loadPostComment(sb, post.id, req.params.commentId);
+      if (comment.author_id === req.user.id) {
+        throw badRequest('Không thể báo cáo bình luận của chính bạn');
+      }
+
+      const data = await createContentReport(sb, {
+        targetType: 'comment',
+        targetId: comment.id,
+        reporterId: req.user.id,
+        reason: req.body.reason,
+        detail: req.body.detail,
+        duplicateMessage: 'Bạn đã báo cáo bình luận này, quản trị viên đang xem xét',
+      });
+      res.status(201).json(data);
     } catch (e) {
       next(e);
     }

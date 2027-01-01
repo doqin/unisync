@@ -9,6 +9,7 @@ import PomodoroPip from './PomodoroPip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { setUnreadCount, subscribeUnreadCount } from '../lib/notifications.js';
+import { setMessageUnreadCount, subscribeMessageUnreadCount } from '../lib/messages.js';
 
 const mainLinks = [
   ['/home', 'Trang chủ', 'home'], ['/groups', 'Nhóm', 'groups'], ['/library', 'Thư viện', 'library'],
@@ -80,6 +81,7 @@ export default function Layout() {
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [unreadCount, setUnread] = useState(0);
+  const [msgUnreadCount, setMsgUnread] = useState(0);
   const mainRef = useRef(null);
   const navRef = useRef(null);
   const scrolledRef = useRef(false);
@@ -89,6 +91,32 @@ export default function Layout() {
   const userId = user?.id;
 
   useEffect(() => subscribeUnreadCount(setUnread), []);
+  useEffect(() => subscribeMessageUnreadCount(setMsgUnread), []);
+
+  useEffect(() => {
+    if (!userId) {
+      setMessageUnreadCount(0);
+      return undefined;
+    }
+    const syncMessages = () => {
+      if (window.location.pathname.startsWith('/messages')) return;
+      api('/messages/unread-count')
+        .then((res) => setMessageUnreadCount(res?.unread_count ?? 0))
+        .catch(() => {});
+    };
+    syncMessages();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncMessages();
+    };
+    const timer = setInterval(onVisible, 60_000);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) {
@@ -196,6 +224,14 @@ export default function Layout() {
             {user ? (
               <div className="app-actions ms-auto d-flex align-items-center">
                 <NavIconLink to="/search" label="Tìm kiếm" icon="search" desktop={desktop} wideScreen={wideScreen} />
+                <NavIconLink
+                  to="/messages"
+                  label={msgUnreadCount > 0 ? `Tin nhắn (${msgUnreadCount} hội thoại chưa đọc)` : 'Tin nhắn'}
+                  icon="message"
+                  badge={msgUnreadCount}
+                  desktop={desktop}
+                  wideScreen={wideScreen}
+                />
                 <NavIconLink
                   to="/notifications"
                   label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}

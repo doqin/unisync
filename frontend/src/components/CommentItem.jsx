@@ -25,6 +25,7 @@ import { formatFullDateTime, formatRelativeTime } from '../lib/time.js';
  * @param {(comment: object, authorName: string) => void} props.onReply
  * @param {(comment: object) => void} props.onEdit
  * @param {(comment: object) => void} props.onDelete
+ * @param {(comment: object) => void} [props.onReport]
  */
 export default function CommentItem({
   comment,
@@ -42,6 +43,7 @@ export default function CommentItem({
   onReply,
   onEdit,
   onDelete,
+  onReport,
 }) {
   const authorId = comment.author?.id ?? comment.author_id;
   const authorName = comment.author?.full_name || 'Sinh viên';
@@ -72,38 +74,50 @@ export default function CommentItem({
               </time>
             </div>
 
-            {(isCommentAuthor || canDelete) && (
-              <Dropdown align="end" className="flex-shrink-0">
-                <Dropdown.Toggle
-                  id={menuId}
-                  variant="outline-secondary"
-                  size="sm"
-                  className="soc-more-btn soc-more-btn--sm"
-                  aria-label={`Tùy chọn bình luận của ${authorName}`}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                    <circle cx="5" cy="12" r="2" />
-                    <circle cx="12" cy="12" r="2" />
-                    <circle cx="19" cy="12" r="2" />
-                  </svg>
-                </Dropdown.Toggle>
-                <Dropdown.Menu className="soc-more-menu">
-                  {isCommentAuthor && (
-                    <Dropdown.Item className="soc-menu-item" onClick={() => onEdit(comment)}>
-                      Sửa bình luận
+            <Dropdown align="end" className="flex-shrink-0">
+              <Dropdown.Toggle
+                id={menuId}
+                variant="outline-secondary"
+                size="sm"
+                className="soc-more-btn soc-more-btn--sm"
+                aria-label={`Tùy chọn bình luận của ${authorName}`}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                  <circle cx="5" cy="12" r="2" />
+                  <circle cx="12" cy="12" r="2" />
+                  <circle cx="19" cy="12" r="2" />
+                </svg>
+              </Dropdown.Toggle>
+              <Dropdown.Menu className="soc-more-menu">
+                {isCommentAuthor && (
+                  <Dropdown.Item className="soc-menu-item" onClick={() => onEdit(comment)}>
+                    Sửa bình luận
+                  </Dropdown.Item>
+                )}
+                {canDelete && (
+                  <Dropdown.Item
+                    className="soc-menu-item soc-menu-item-danger"
+                    onClick={() => onDelete(comment)}
+                  >
+                    Xóa bình luận
+                  </Dropdown.Item>
+                )}
+                {!isCommentAuthor && (
+                  comment.my_report_pending ? (
+                    <Dropdown.Item className="soc-menu-item" disabled>
+                      Đã báo cáo bình luận
                     </Dropdown.Item>
-                  )}
-                  {canDelete && (
+                  ) : (
                     <Dropdown.Item
                       className="soc-menu-item soc-menu-item-danger"
-                      onClick={() => onDelete(comment)}
+                      onClick={() => onReport?.(comment)}
                     >
-                      Xóa bình luận
+                      Báo cáo bình luận
                     </Dropdown.Item>
-                  )}
-                </Dropdown.Menu>
-              </Dropdown>
-            )}
+                  )
+                )}
+              </Dropdown.Menu>
+            </Dropdown>
           </div>
 
           <p className="soc-comment-content mt-1 mb-0">

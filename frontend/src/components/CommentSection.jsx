@@ -8,6 +8,7 @@ import ErrorAlert from './ErrorAlert.jsx';
 import LoadMore from './LoadMore.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import MentionTextarea from './MentionTextarea.jsx';
+import ReportModal from './ReportModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import useMentionUsers from '../hooks/useMentionUsers.js';
 import usePagedList from '../hooks/usePagedList.js';
@@ -170,6 +171,9 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
   const [targetDelete, setTargetDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
+
+  // State báo cáo bình luận (FR-SOC-08)
+  const [targetReport, setTargetReport] = useState(null);
 
   const inputId = useId();
   const editTextareaId = useId();
@@ -428,6 +432,7 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
         onReply={openInlineReply}
         onEdit={startEditComment}
         onDelete={(target) => { setDeleteErr(''); setTargetDelete(target); }}
+        onReport={(target) => setTargetReport(target)}
       />
     );
   }
@@ -699,6 +704,22 @@ export default function CommentSection({ postId, commentCount, onCountChange, on
           </Button>
         </Modal.Footer>
       </Modal>
+
+      <ReportModal
+        show={Boolean(targetReport)}
+        title="Báo cáo bình luận"
+        subtitle={targetReport?.author?.full_name ? `Bình luận của ${targetReport.author.full_name}` : ''}
+        question="Bình luận này có vấn đề gì?"
+        onHide={() => setTargetReport(null)}
+        onSubmit={async (payload) => {
+          if (!targetReport) return;
+          const reportId = targetReport.id;
+          await api(`/posts/${postId}/comments/${reportId}/report`, { method: 'POST', body: payload });
+          list.setItems((prev) => prev.map((c) => (c.id === reportId ? { ...c, my_report_pending: true } : c)));
+          setTargetReport(null);
+          onToast?.('Đã gửi báo cáo bình luận. Quản trị viên sẽ xem xét.', 'edit');
+        }}
+      />
     </section>
   );
 }

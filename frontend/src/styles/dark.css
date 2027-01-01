@@ -169,3 +169,12 @@
 [data-bs-theme="dark"] .study-board-rank.is-top-1 { background: #3d2e0a; color: #fcd34d; }
 [data-bs-theme="dark"] .study-board-rank.is-top-2 { background: #2b303b; color: #d1d5db; }
 [data-bs-theme="dark"] .study-board-rank.is-top-3 { background: #3b1f10; color: #fdba74; }
+
+/* ---------- messages.css ---------- */
+[data-bs-theme="dark"] .dm-msg-row.is-mine .dm-bubble { background: #4f46e5; color: #fff; }
+[data-bs-theme="dark"] .dm-bubble.is-recalled { background: transparent; color: var(--us-text-muted); border-color: #3a4050; }
+[data-bs-theme="dark"] .dm-recall-btn:hover { background: #222632; color: #f87171; }
+[data-bs-theme="dark"] .dm-status-failed,
+[data-bs-theme="dark"] .dm-inline-action.is-danger { color: #f87171; }
+[data-bs-theme="dark"] .dm-unread-pill { background: #4f46e5; }
+[data-bs-theme="dark"] .dm-preview-remove { background: #3a4050; }

@@ -7,6 +7,7 @@ import { badRequest, forbidden, notFound } from './errors.js';
 import { canAccessGroup, isAdmin } from './permissions.js';
 import { AVATAR_VIEW_TTL, IMAGES_BUCKET, parseAvatarPath } from './avatar.js';
 import { signPostImages } from './postImages.js';
+import { loadPendingReportSet } from './reports.js';
 
 export const POST_SELECT = 'id, author_id, group_id, content, image_urls, created_at';
 export const COMMENT_SELECT = 'id, post_id, author_id, parent_id, content, created_at';
@@ -178,12 +179,13 @@ export async function hydratePosts(sb, posts, viewerId) {
   const authorIds = posts.map((p) => p.author_id);
   const groupIds = [...new Set(posts.map((p) => p.group_id).filter(Boolean))];
 
-  const [reactions, commentCounts, authorMap, groupRes, signedImages] = await Promise.all([
+  const [reactions, commentCounts, authorMap, groupRes, signedImages, pendingReports] = await Promise.all([
     loadPostReactionsSummary(sb, postIds, viewerId),
     countByPost(sb, 'comments', postIds),
     loadSignedAuthors(sb, authorIds),
     groupIds.length ? sb.from('groups').select('id, name').in('id', groupIds) : { data: [], error: null },
     signPostImages(sb, posts),
+    loadPendingReportSet(sb, 'post', postIds, viewerId),
   ]);
   if (groupRes.error) throw groupRes.error;
 
@@ -208,6 +210,7 @@ export async function hydratePosts(sb, posts, viewerId) {
       comment_count: commentCounts.get(p.id) ?? 0,
       liked_by_me: Boolean(myReaction),
       my_reaction: myReaction,
+      my_report_pending: pendingReports.has(p.id),
     };
   });
 }
@@ -217,9 +220,10 @@ export async function hydrateComments(sb, comments, viewerId = null) {
   if (!comments.length) return [];
   const commentIds = comments.map((c) => c.id);
 
-  const [authorMap, reactionsRes] = await Promise.all([
+  const [authorMap, reactionsRes, pendingReports] = await Promise.all([
     loadSignedAuthors(sb, comments.map((c) => c.author_id)),
     sb.from('comment_reactions').select('comment_id, user_id, reaction').in('comment_id', commentIds),
+    loadPendingReportSet(sb, 'comment', commentIds, viewerId),
   ]);
   if (reactionsRes.error) throw reactionsRes.error;
 
@@ -241,5 +245,6 @@ export async function hydrateComments(sb, comments, viewerId = null) {
     reaction_count: totalsMap.get(c.id) ?? 0,
     reaction_counts: countsMap.get(c.id) ?? {},
     my_reaction: mineMap.get(c.id) ?? null,
+    my_report_pending: pendingReports.has(c.id),
   }));
 }

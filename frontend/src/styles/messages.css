@@ -58,9 +58,14 @@
 .dm-search-icon {
   position: absolute;
   left: 1.65rem;
-  top: 0.625rem;
+  top: calc((100% - 0.75rem) / 2);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--us-text-muted);
   pointer-events: none;
+  line-height: 0;
 }
 
 .dm-search-input {

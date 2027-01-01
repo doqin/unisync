@@ -1,5 +1,5 @@
 // Bộ chọn 6 cảm xúc cho bài đăng và bình luận (hover/click) — phụ trách: Đức Huy (dhuyy-06).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export const REACTIONS = [
   { type: 'like', emoji: '👍', label: 'Thích', colorClass: 'is-like', barColor: '#3b82f6' },
@@ -30,9 +30,11 @@ export function topReactionEmojis(reactionCounts = {}) {
  * Nút chọn 6 cảm xúc kèm thanh nổi khi rê chuột / mở.
  * - `variant="comment"`: icon nhỏ gọn ở bình luận.
  * - `variant="post"`: nút hành động của bài đăng (bấm nhanh thả `'love'`, hover chọn 6 cảm xúc).
+ * - `variant="message"`: icon nhỏ gọn trong chat/Mini Chat; hỗ trợ `align="left" | "right"` để không tràn viền.
  */
 export default function ReactionPicker({
   variant = 'comment',
+  align = 'left',
   myReaction,
   busy = false,
   isOpen: controlledOpen,
@@ -42,11 +44,17 @@ export default function ReactionPicker({
   onSelect,
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [fixedStyle, setFixedStyle] = useState(null);
+  const [flipDown, setFlipDown] = useState(false);
   const closeTimerRef = useRef(null);
+  const triggerRef = useRef(null);
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : internalOpen;
 
   useEffect(() => () => clearTimeout(closeTimerRef.current), []);
+
+  const isPost = variant === 'post';
+  const isMessage = variant === 'message';
 
   const openTray = () => {
     clearTimeout(closeTimerRef.current);
@@ -65,6 +73,55 @@ export default function ReactionPicker({
     closeTimerRef.current = setTimeout(closeTray, 120);
   };
 
+  // Riêng trong Chat / Mini Chat: định vị fixed và kẹp trong khung chat để không bị cắt bởi overflow.
+  useLayoutEffect(() => {
+    if (!isMessage || !isOpen || !triggerRef.current) {
+      setFixedStyle(null);
+      setFlipDown(false);
+      return undefined;
+    }
+
+    const TRAY_WIDTH = 176;
+    const TRAY_HEIGHT = 44;
+    const PAD = 6;
+
+    const updatePos = () => {
+      const btn = triggerRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const scroller = btn.closest('.mini-chat-body, .dm-messages-scroll');
+      const bounds = scroller
+        ? scroller.getBoundingClientRect()
+        : { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight };
+
+      const desiredLeft = align === 'right'
+        ? rect.right - TRAY_WIDTH
+        : rect.left;
+      const minLeft = bounds.left + PAD;
+      const maxLeft = Math.max(minLeft, bounds.right - TRAY_WIDTH - PAD);
+      const clampedLeft = Math.min(Math.max(desiredLeft, minLeft), maxLeft);
+
+      const shouldFlip = rect.top - TRAY_HEIGHT < bounds.top + PAD;
+      setFlipDown(shouldFlip);
+      setFixedStyle(
+        shouldFlip
+          ? { position: 'fixed', left: `${Math.round(clampedLeft)}px`, top: `${Math.round(rect.bottom)}px`, bottom: 'auto', right: 'auto' }
+          : { position: 'fixed', left: `${Math.round(clampedLeft)}px`, bottom: `${Math.round(window.innerHeight - rect.top)}px`, top: 'auto', right: 'auto' },
+      );
+    };
+
+    updatePos();
+    const scroller = triggerRef.current.closest('.mini-chat-body, .dm-messages-scroll');
+    const onScrollOrResize = () => closeTray();
+    scroller?.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      scroller?.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMessage, isOpen, align]);
+
   const handleMainClick = () => {
     if (variant === 'post') {
       closeTray();
@@ -82,17 +139,35 @@ export default function ReactionPicker({
   };
 
   const active = myReaction ? REACTION_MAP[myReaction] : null;
-  const isPost = variant === 'post';
+  const wrapClass = [
+    'soc-react-wrap',
+    isMessage ? 'soc-react-wrap--message' : '',
+    align === 'right' ? 'soc-react-align-right' : '',
+    isOpen ? 'is-open' : '',
+  ].filter(Boolean).join(' ');
 
   return (
     <div
-      className={`soc-react-wrap${isOpen ? ' is-open' : ''}`}
+      className={wrapClass}
       onMouseEnter={openTray}
       onMouseLeave={scheduleClose}
     >
       {isOpen && (
-        <div className="soc-react-tray-bridge">
-          <div className="soc-react-tray" role="group" aria-label={isPost ? 'Chọn cảm xúc cho bài đăng' : 'Chọn cảm xúc cho bình luận'}>
+        <div
+          className={`soc-react-tray-bridge${isMessage && fixedStyle ? ' is-fixed' : ''}${flipDown ? ' is-flip-down' : ''}`}
+          style={isMessage && fixedStyle ? fixedStyle : undefined}
+        >
+          <div
+            className="soc-react-tray"
+            role="group"
+            aria-label={
+              isPost
+                ? 'Chọn cảm xúc cho bài đăng'
+                : isMessage
+                  ? 'Chọn cảm xúc cho tin nhắn'
+                  : 'Chọn cảm xúc cho bình luận'
+            }
+          >
             {REACTIONS.map((r) => (
               <button
                 key={r.type}
@@ -100,7 +175,7 @@ export default function ReactionPicker({
                 className={`soc-react-choice${myReaction === r.type ? ' is-selected' : ''}`}
                 onClick={() => {
                   closeTray();
-                  onSelect(r.type);
+                  onSelect(isMessage && myReaction === r.type ? null : r.type);
                 }}
                 aria-label={r.label}
                 title={r.label}
@@ -151,10 +226,17 @@ export default function ReactionPicker({
         </button>
       ) : (
         <button
+          ref={triggerRef}
           type="button"
-          className={`soc-react-icon-btn${active ? ` is-reacted ${active.colorClass}` : ''}`}
+          className={`soc-react-icon-btn${isMessage ? ' soc-react-icon-btn--message' : ''}${active ? ` is-reacted ${active.colorClass}` : ''}`}
           disabled={busy}
-          aria-label={active ? `Đã thả ${active.label} (bấm để bỏ)` : 'Thả cảm xúc cho bình luận'}
+          aria-label={
+            active
+              ? `Đã thả ${active.label} (bấm để bỏ)`
+              : isMessage
+                ? 'Thả cảm xúc cho tin nhắn'
+                : 'Thả cảm xúc cho bình luận'
+          }
           aria-expanded={isOpen}
           title={active ? `${active.label} (bấm để bỏ)` : 'Thả cảm xúc'}
           onClick={handleMainClick}

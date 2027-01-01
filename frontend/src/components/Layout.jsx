@@ -4,6 +4,8 @@ import { Button, Container, Dropdown, Nav, Navbar, OverlayTrigger, Tooltip } fro
 import Avatar from './Avatar.jsx';
 import BrandText from './BrandText.jsx';
 import Icon from './Icon.jsx';
+import MessagesMenu from './MessagesMenu.jsx';
+import MiniChatDock from './MiniChatDock.jsx';
 import PomodoroMini from './PomodoroMini.jsx';
 import PomodoroPip from './PomodoroPip.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -196,6 +198,7 @@ export default function Layout() {
             {user ? (
               <div className="app-actions ms-auto d-flex align-items-center">
                 <NavIconLink to="/search" label="Tìm kiếm" icon="search" desktop={desktop} wideScreen={wideScreen} />
+                <MessagesMenu />
                 <NavIconLink
                   to="/notifications"
                   label={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
@@ -246,6 +249,7 @@ export default function Layout() {
         <Icon name="arrowUp" size={22} />
       </button>
 
+      {user && <MiniChatDock />}
       {user && <PomodoroMini />}
       {user && <PomodoroPip />}
 

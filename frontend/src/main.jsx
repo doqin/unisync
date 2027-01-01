@@ -7,6 +7,7 @@ import './styles/theme.css';
 import './styles/dark.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { MessagesProvider } from './context/MessagesContext.jsx';
 import { PomodoroProvider } from './context/PomodoroContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 
@@ -15,9 +16,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <PomodoroProvider>
-            <App />
-          </PomodoroProvider>
+          <MessagesProvider>
+            <PomodoroProvider>
+              <App />
+            </PomodoroProvider>
+          </MessagesProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

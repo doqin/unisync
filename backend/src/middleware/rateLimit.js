@@ -7,3 +7,4 @@ const make = (windowMs, limit) =>
 
 export const authLimiter = make(15 * 60_000, 20);
 export const uploadLimiter = make(60 * 60_000, 60);
+export const messageLimiter = make(60_000, 60);

@@ -1,7 +1,7 @@
 // Hồ sơ người dùng /u/:id (FR-PRO-01, FR-PRO-03) – phụ trách: Khang.
 // Nút Theo dõi / nhãn Mutual (FR-SOC-05) do issue #16 thêm vào `.profile-actions` ở khối đầu trang.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Container } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -10,6 +10,7 @@ import FollowButton, { MutualBadge } from '../components/FollowButton.jsx';
 import Icon from '../components/Icon.jsx';
 import ProfilePosts from '../components/ProfilePosts.jsx';
 import { StudyBadgeGroup } from '../components/StudyBadge.jsx';
+import { useMessages } from '../context/MessagesContext.jsx';
 import { badgeCache } from '../hooks/useUserBadges.js';
 import { api } from '../lib/api.js';
 import '../styles/profile.css';
@@ -96,7 +97,10 @@ function ProfileSkeleton() {
 
 export default function Profile() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { openMiniChatWithPeer } = useMessages();
   const [profile, setProfile] = useState(null);
+  const [openingChat, setOpeningChat] = useState(false);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
@@ -173,6 +177,31 @@ export default function Profile() {
                       ) : (
                         <>
                           {profile.is_mutual && <MutualBadge className="profile-mutual-badge" />}
+                          {profile.is_mutual && (
+                            <Button
+                              type="button"
+                              variant="outline-primary"
+                              disabled={openingChat}
+                              className="profile-edit d-inline-flex align-items-center justify-content-center gap-2"
+                              onClick={async () => {
+                                if (window.innerWidth < 576) {
+                                  navigate(`/messages?user=${profile.id}`);
+                                  return;
+                                }
+                                setOpeningChat(true);
+                                try {
+                                  await openMiniChatWithPeer(profile.id);
+                                } catch (err) {
+                                  showToast({ text: err?.message || 'Không mở được cuộc trò chuyện', error: true });
+                                } finally {
+                                  setOpeningChat(false);
+                                }
+                              }}
+                            >
+                              <Icon name="message" size={18} />
+                              <span>Nhắn tin</span>
+                            </Button>
+                          )}
                           <FollowButton
                             userId={profile.id}
                             fullName={profile.full_name}

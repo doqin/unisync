@@ -8,6 +8,7 @@ import ErrorAlert from './ErrorAlert.jsx';
 import LoadingSpinner from './LoadingSpinner.jsx';
 import MentionTextarea from './MentionTextarea.jsx';
 import ReactionPicker from './ReactionPicker.jsx';
+import ReportModal from './ReportModal.jsx';
 import UserBadge from './UserBadge.jsx';
 import { PostReactionsPopover } from './ReactionsPopover.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -70,6 +71,10 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
   const [showDelete, setShowDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
+
+  const [showReport, setShowReport] = useState(false);
+  const [reportNotice, setReportNotice] = useState('');
+  const [reportedLocal, setReportedLocal] = useState(false);
 
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
@@ -295,6 +300,15 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
     }
   }
 
+  async function handleSubmitReport(payload) {
+    await api(`/posts/${post.id}/report`, { method: 'POST', body: payload });
+    setReportedLocal(true);
+    setShowReport(false);
+    setReportNotice('Đã gửi báo cáo. Quản trị viên sẽ xem xét sớm.');
+    onUpdated?.({ ...post, my_report_pending: true }, 'report');
+  }
+
+  const isReportPending = Boolean(post.my_report_pending || reportedLocal);
   const images = post.image_urls ?? [];
   const totalEditImages = keptImages.length + addedFiles.length;
   const gridClass = `soc-img-grid soc-img-grid--${Math.min(images.length, MAX_POST_IMAGES)}`;
@@ -331,38 +345,50 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
             </div>
           </div>
 
-          {(isAuthor || canDelete) && (
-            <Dropdown align="end" className="flex-shrink-0">
-              <Dropdown.Toggle
-                id={menuId}
-                variant="outline-secondary"
-                size="sm"
-                className="soc-more-btn"
-                aria-label="Tùy chọn bài đăng"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-                  <circle cx="5" cy="12" r="2" />
-                  <circle cx="12" cy="12" r="2" />
-                  <circle cx="19" cy="12" r="2" />
-                </svg>
-              </Dropdown.Toggle>
-              <Dropdown.Menu className="soc-more-menu">
-                {isAuthor && (
-                  <Dropdown.Item className="soc-menu-item" onClick={startEdit}>
-                    Sửa bài viết
+          <Dropdown align="end" className="flex-shrink-0">
+            <Dropdown.Toggle
+              id={menuId}
+              variant="outline-secondary"
+              size="sm"
+              className="soc-more-btn"
+              aria-label="Tùy chọn bài đăng"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
+            </Dropdown.Toggle>
+            <Dropdown.Menu className="soc-more-menu">
+              {isAuthor && (
+                <Dropdown.Item className="soc-menu-item" onClick={startEdit}>
+                  Sửa bài viết
+                </Dropdown.Item>
+              )}
+              {canDelete && (
+                <Dropdown.Item
+                  className="soc-menu-item soc-menu-item-danger"
+                  onClick={() => { setDeleteErr(''); setShowDelete(true); }}
+                >
+                  Xóa bài viết
+                </Dropdown.Item>
+              )}
+              {!isAuthor && (
+                isReportPending ? (
+                  <Dropdown.Item className="soc-menu-item" disabled>
+                    Đã báo cáo bài viết
                   </Dropdown.Item>
-                )}
-                {canDelete && (
+                ) : (
                   <Dropdown.Item
                     className="soc-menu-item soc-menu-item-danger"
-                    onClick={() => { setDeleteErr(''); setShowDelete(true); }}
+                    onClick={() => { setReportNotice(''); setShowReport(true); }}
                   >
-                    Xóa bài viết
+                    Báo cáo bài viết
                   </Dropdown.Item>
-                )}
-              </Dropdown.Menu>
-            </Dropdown>
-          )}
+                )
+              )}
+            </Dropdown.Menu>
+          </Dropdown>
         </div>
 
         <p className="soc-post-content mb-3">
@@ -394,6 +420,17 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
         )}
 
         <ErrorAlert error={actionErr} onClose={() => setActionErr('')} className="mb-2" />
+        {reportNotice && (
+          <div className="alert alert-success py-2 px-3 small d-flex align-items-center justify-content-between gap-2 mb-2" role="status">
+            <span>{reportNotice}</span>
+            <button
+              type="button"
+              className="btn-close btn-sm"
+              aria-label="Đóng thông báo"
+              onClick={() => setReportNotice('')}
+            />
+          </div>
+        )}
 
         <div className="soc-post-actions d-flex align-items-center justify-content-between flex-wrap gap-2">
           <div className="d-flex align-items-center gap-2">
@@ -631,6 +668,15 @@ export default function PostCard({ post, onUpdated, onDeleted, onCommentClick })
           )}
         </Modal.Body>
       </Modal>
+
+      <ReportModal
+        show={showReport}
+        title="Báo cáo bài viết"
+        subtitle={`Bài đăng của ${authorName}`}
+        question="Bài viết này có vấn đề gì?"
+        onHide={() => setShowReport(false)}
+        onSubmit={handleSubmitReport}
+      />
     </article>
   );
 }

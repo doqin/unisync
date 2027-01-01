@@ -1,4 +1,4 @@
-// Trang quản trị (FR-ADM-01..03) – phụ trách: Khang (doqin).
+// Trang quản trị (FR-ADM-01..04) – phụ trách: Khang (doqin).
 //
 // Hợp đồng API (mọi route đều sau requireAuth + requireRole('admin'), mount tại /api/admin):
 //   GET   /users?q=&page=&limit=                     Danh sách người dùng + email (đọc từ Auth)
@@ -7,6 +7,9 @@
 //   PATCH /groups/:id/managers/:userId { role }      Gán / gỡ quyền Quản lý nhóm (FR-ADM-03)
 //   GET   /documents?q=&page=&limit=                 Danh sách tài liệu toàn hệ thống
 //   GET   /posts?q=&page=&limit=                     Danh sách bài đăng toàn hệ thống
+//   GET   /reports?status=&page=&limit=              Hàng đợi báo cáo vi phạm, kèm nội dung bị báo cáo (FR-ADM-04)
+//   PATCH /reports/:id           { status }          'resolved' | 'dismissed'; đóng mọi báo cáo đang chờ
+//                                                    của cùng nội dung
 //
 // Gỡ nội dung vi phạm (bài đăng, bình luận, tài liệu) dùng lại endpoint của module tương ứng:
 // DELETE /api/posts/:id, DELETE /api/posts/:id/comments/:commentId, DELETE /api/documents/:id —
@@ -14,7 +17,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { supabaseAdmin } from '../lib/supabase.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { badRequest, HttpError, notFound } from '../lib/errors.js';
 import { validate } from '../middleware/validate.js';
 
 const DEFAULT_LIMIT = 20;
@@ -35,6 +38,21 @@ const lockSchema = z.strictObject({ is_locked: z.boolean({ message: 'is_locked p
 const managerSchema = z.strictObject({
   role: z.enum(['manager', 'member'], { message: 'Vai trò phải là manager hoặc member' }),
 });
+
+const REPORT_STATUSES = ['pending', 'resolved', 'dismissed'];
+const reportQuery = listQuery.omit({ q: true }).extend({
+  status: z.enum(REPORT_STATUSES, { message: 'Trạng thái không hợp lệ' }).default('pending'),
+});
+const reportSchema = z.strictObject({
+  status: z.enum(['resolved', 'dismissed'], { message: 'Trạng thái phải là resolved hoặc dismissed' }),
+});
+
+// Bảng chứa nội dung của từng `reports.target_type`. 'comment' là bình luận bài đăng (FR-SOC-08).
+const REPORT_TARGETS = {
+  document: { table: 'documents', columns: 'id, title, uploader_id', author: 'uploader_id', label: 'title' },
+  post: { table: 'posts', columns: 'id, content, author_id', author: 'author_id', label: 'content' },
+  comment: { table: 'comments', columns: 'id, content, author_id, post_id', author: 'author_id', label: 'content' },
+};
 
 const range = (page, limit) => {
   const from = (page - 1) * limit;
@@ -73,6 +91,25 @@ async function profileMap(sb, ids) {
   const { data, error } = await sb.from('profiles').select('id, full_name').in('id', unique);
   if (error) throw error;
   return new Map((data ?? []).map((p) => [p.id, p.full_name]));
+}
+
+/** Nạp nội dung bị báo cáo, khóa theo `loại:id`. Nội dung đã bị xóa thì không có trong bảng kết quả. */
+async function targetMap(sb, reports) {
+  const found = new Map();
+  for (const [type, cfg] of Object.entries(REPORT_TARGETS)) {
+    const ids = [...new Set(reports.filter((x) => x.target_type === type).map((x) => x.target_id))];
+    if (!ids.length) continue;
+    const { data, error } = await sb.from(cfg.table).select(cfg.columns).in('id', ids);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      found.set(`${type}:${row.id}`, {
+        label: row[cfg.label],
+        author_id: row[cfg.author],
+        post_id: row.post_id ?? null,
+      });
+    }
+  }
+  return found;
 }
 
 export function createAdminRouter({ db = supabaseAdmin } = {}) {
@@ -259,6 +296,65 @@ export function createAdminRouter({ db = supabaseAdmin } = {}) {
         group: p.group_id ? { id: p.group_id, name: groupNames.get(p.group_id) ?? null } : null,
       }));
       res.json(pageResult(items, page, limit, count ?? posts.length));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-ADM-04: hàng đợi báo cáo vi phạm. Admin kiêm vai trò điều hành viên (SRS 4).
+  r.get('/reports', validate({ query: reportQuery }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { status, page, limit } = reportQuery.parse(req.query);
+      const { data, error, count } = await sb.from('reports')
+        .select('id, target_type, target_id, reporter_id, reason, detail, status, resolved_by, resolved_at, created_at', { count: 'exact' })
+        .eq('status', status)
+        .order('created_at', { ascending: false })
+        .range(...range(page, limit));
+      if (error) throw error;
+
+      const reports = data ?? [];
+      const targets = await targetMap(sb, reports);
+      const names = await profileMap(sb, [
+        ...reports.flatMap((x) => [x.reporter_id, x.resolved_by]),
+        ...[...targets.values()].map((x) => x.author_id),
+      ]);
+      const person = (id) => (id ? { id, full_name: names.get(id) ?? null } : null);
+
+      const items = reports.map(({ reporter_id, resolved_by, ...x }) => {
+        const target = targets.get(`${x.target_type}:${x.target_id}`);
+        return {
+          ...x,
+          reporter: person(reporter_id),
+          resolved_by: person(resolved_by),
+          target: target ? { label: target.label, post_id: target.post_id, author: person(target.author_id) } : null,
+        };
+      });
+      res.json(pageResult(items, page, limit, count ?? items.length));
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // FR-ADM-04: xử lý / bỏ qua. Quyết định là cho nội dung, nên các báo cáo đang chờ khác của cùng
+  // nội dung được đóng theo, không để lại trong hàng đợi.
+  r.patch('/reports/:id', validate({ params: idParam, body: reportSchema }), async (req, res, next) => {
+    try {
+      const sb = db();
+      const { data: report, error: findErr } = await sb.from('reports')
+        .select('id, target_type, target_id, status').eq('id', req.params.id).maybeSingle();
+      if (findErr) throw findErr;
+      if (!report) throw notFound('Không tìm thấy báo cáo');
+      if (report.status !== 'pending') throw new HttpError(409, 'Báo cáo này đã được xử lý');
+
+      const { data, error } = await sb.from('reports')
+        .update({ status: req.body.status, resolved_by: req.user.id, resolved_at: new Date().toISOString() })
+        .eq('target_type', report.target_type)
+        .eq('target_id', report.target_id)
+        .eq('status', 'pending')
+        .select('id');
+      if (error) throw error;
+      res.json({ id: report.id, status: req.body.status, closed_ids: (data ?? []).map((x) => x.id) });
     } catch (e) {
       next(e);
     }

@@ -1,10 +1,10 @@
-/* Giao diện riêng của trang quản trị (FR-ADM-01..03). Không sửa theme.css chung. */
+/* Giao diện riêng của trang quản trị (FR-ADM-01..04). Không sửa theme.css chung. */
 
 .admin-page {
   max-width: 1120px;
 }
 
-/* .nav của Bootstrap có flex-wrap: wrap; cần nowrap + cuộn ngang để bốn tab nằm một hàng ở 360 px.
+/* .nav của Bootstrap có flex-wrap: wrap; cần nowrap + cuộn ngang để các tab nằm một hàng ở 360 px.
    Ghép hai lớp để thắng độ ưu tiên của .nav dù thứ tự file CSS thay đổi. */
 .nav.admin-tabs {
   gap: 0.25rem;
@@ -82,7 +82,8 @@
   }
   .admin-table .btn,
   .admin-members .btn,
-  .admin-card .btn {
+  .admin-card .btn,
+  .admin-filter .btn {
     min-height: 44px;
     display: inline-flex;
     align-items: center;

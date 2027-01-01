@@ -1,4 +1,4 @@
-// Kiểm thử API trang quản trị (FR-ADM-01..03) với Supabase giả, không cần CSDL thật.
+// Kiểm thử API trang quản trị (FR-ADM-01..04) với Supabase giả, không cần CSDL thật.
 import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -45,6 +45,26 @@ const POSTS = [
   { id: P1, author_id: STUDENT, group_id: null, content: 'Xin chào UniSync', image_urls: [], created_at: '2026-12-02T08:00:00Z' },
 ];
 
+const C1 = randomUUID();
+const R_DOC_1 = randomUUID();
+const R_DOC_2 = randomUUID();
+const R_COMMENT = randomUUID();
+const R_GONE = randomUUID();
+
+const COMMENTS = [{ id: C1, post_id: P1, author_id: STUDENT2, content: 'Bình luận xấu' }];
+
+const report = (id, target_type, target_id, reporter_id, extra = {}) => ({
+  id, target_type, target_id, reporter_id, reason: 'spam', detail: null, status: 'pending',
+  resolved_by: null, resolved_at: null, created_at: '2026-12-03T08:00:00Z', ...extra,
+});
+
+const REPORTS = [
+  report(R_DOC_1, 'document', D1, STUDENT2),
+  report(R_DOC_2, 'document', D1, OUTSIDER),
+  report(R_COMMENT, 'comment', C1, STUDENT),
+  report(R_GONE, 'post', randomUUID(), STUDENT, { status: 'dismissed', resolved_by: ADMIN }),
+];
+
 /**
  * Supabase giả: builder chuỗi `select/ilike/or/in/eq/order/range/maybeSingle/single/update/upsert`,
  * đủ cho các truy vấn của router quản trị. Dữ liệu sửa đổi được giữ trong mảng để kiểm tra.
@@ -56,11 +76,13 @@ function fakeSupabase() {
     group_members: MEMBERS.map((m) => ({ ...m })),
     documents: DOCUMENTS.map((d) => ({ ...d })),
     posts: POSTS.map((p) => ({ ...p })),
+    comments: COMMENTS.map((c) => ({ ...c })),
+    reports: REPORTS.map((x) => ({ ...x })),
   };
 
   const filter = (rows, ctx) => {
     let out = rows;
-    if (ctx.eq) out = out.filter((row) => row[ctx.eq.col] === ctx.eq.val);
+    for (const { col, val } of ctx.eqs ?? []) out = out.filter((row) => row[col] === val);
     if (ctx.in) out = out.filter((row) => ctx.in.ids.includes(row[ctx.in.col]));
     if (ctx.ilike) {
       const needle = ctx.ilike.pattern.replaceAll('%', '').toLowerCase();
@@ -81,13 +103,14 @@ function fakeSupabase() {
     const rows = () => tables[table] ?? [];
     const result = () => {
       let out = filter(rows(), ctx);
+      if (ctx.update) out.forEach((row) => Object.assign(row, ctx.update));
       const total = out.length;
       if (ctx.range) out = out.slice(ctx.range[0], ctx.range[1] + 1);
       return { data: out.map((row) => ({ ...row })), error: null, count: total };
     };
     const one = () => {
       if (ctx.update) {
-        const row = rows().find((x) => x[ctx.eq?.col] === ctx.eq?.val);
+        const [row] = filter(rows(), ctx);
         if (!row) return { data: null, error: { message: 'not found' } };
         Object.assign(row, ctx.update);
         return { data: { ...row }, error: null };
@@ -105,7 +128,7 @@ function fakeSupabase() {
 
     const api = {
       select: () => api,
-      eq: (col, val) => { ctx.eq = { col, val }; return api; },
+      eq: (col, val) => { (ctx.eqs ??= []).push({ col, val }); return api; },
       in: (col, ids) => { ctx.in = { col, ids }; return api; },
       ilike: (col, pattern) => { ctx.ilike = { col, pattern }; return api; },
       or: (expr) => { ctx.or = expr; return api; },
@@ -166,7 +189,7 @@ describe('FR-ADM-01: chỉ quản trị viên vào được', () => {
     t.after(() => server.close());
     const base = `http://127.0.0.1:${server.address().port}/admin`;
 
-    for (const path of ['/users', '/groups', '/documents', '/posts']) {
+    for (const path of ['/users', '/groups', '/documents', '/posts', '/reports']) {
       const res = await fetch(base + path);
       assert.equal(res.status, 403, `${path} phải 403 với sinh viên`);
       assert.deepEqual(await res.json(), { error: 'Không có quyền thực hiện' });
@@ -175,6 +198,10 @@ describe('FR-ADM-01: chỉ quản trị viên vào được', () => {
       method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ is_locked: true }),
     });
     assert.equal(patch.status, 403);
+    const handle = await fetch(`${base}/reports/${randomUUID()}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'dismissed' }),
+    });
+    assert.equal(handle.status, 403);
   });
 });
 
@@ -373,5 +400,63 @@ describe('FR-ADM-01: tài liệu và bài đăng', () => {
     const none = await (await fetch(`${base}/posts?q=không có gì`)).json();
     assert.equal(none.items.length, 0);
     assert.equal(none.has_more, false);
+  });
+});
+
+describe('FR-ADM-04: hàng đợi báo cáo', () => {
+  let server;
+  let base;
+  let sb;
+  before(async () => {
+    const built = buildApp(admin);
+    sb = built.sb;
+    server = built.app.listen(0, '127.0.0.1');
+    await new Promise((r) => server.once('listening', r));
+    base = `http://127.0.0.1:${server.address().port}/admin`;
+  });
+  after(() => server.close());
+
+  const handle = (id, body) => fetch(`${base}/reports/${id}`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  test('mặc định liệt kê báo cáo đang chờ kèm nội dung bị báo cáo', async () => {
+    const body = await (await fetch(`${base}/reports`)).json();
+    assert.equal(body.total, 3);
+    const doc = body.items.find((x) => x.id === R_DOC_1);
+    assert.equal(doc.target.label, 'Slide SE347');
+    assert.equal(doc.target.author.full_name, 'Nguyễn Văn A');
+    assert.equal(doc.reporter.full_name, 'Trần Thị B');
+    const comment = body.items.find((x) => x.id === R_COMMENT);
+    assert.equal(comment.target.label, 'Bình luận xấu');
+    assert.equal(comment.target.post_id, P1);
+  });
+
+  test('nội dung đã bị xóa thì target = null; lọc theo trạng thái', async () => {
+    const body = await (await fetch(`${base}/reports?status=dismissed`)).json();
+    assert.equal(body.items.length, 1);
+    assert.equal(body.items[0].target, null);
+    assert.equal(body.items[0].resolved_by.full_name, 'Quản Trị Viên');
+    assert.equal((await fetch(`${base}/reports?status=abc`)).status, 400);
+  });
+
+  test('xử lý một báo cáo đóng mọi báo cáo đang chờ của cùng nội dung', async () => {
+    const res = await handle(R_DOC_1, { status: 'resolved' });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).closed_ids.sort(), [R_DOC_1, R_DOC_2].sort());
+    for (const id of [R_DOC_1, R_DOC_2]) {
+      const row = sb.tables.reports.find((x) => x.id === id);
+      assert.equal(row.status, 'resolved');
+      assert.equal(row.resolved_by, ADMIN);
+      assert.ok(row.resolved_at);
+    }
+    assert.equal(sb.tables.reports.find((x) => x.id === R_COMMENT).status, 'pending');
+  });
+
+  test('đã xử lý bị 409, không tồn tại bị 404, trạng thái sai bị 400', async () => {
+    assert.equal((await handle(R_GONE, { status: 'resolved' })).status, 409);
+    assert.equal((await handle(randomUUID(), { status: 'resolved' })).status, 404);
+    assert.equal((await handle(R_COMMENT, { status: 'pending' })).status, 400);
+    assert.equal((await handle(R_COMMENT, { status: 'resolved', reason: 'spam' })).status, 400);
   });
 });

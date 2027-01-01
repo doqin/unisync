@@ -1,10 +1,11 @@
-// Trang quản trị (FR-ADM-01..03) – phụ trách: Khang (doqin).
+// Trang quản trị (FR-ADM-01..04) – phụ trách: Khang (doqin).
 //
-// Bốn tab: Người dùng (khóa/mở khóa), Nhóm (gán/gỡ quyền quản lý), Tài liệu và Bài đăng
-// (gỡ nội dung vi phạm). Dữ liệu lấy từ /api/admin/*; xóa nội dung dùng endpoint của module
+// Năm tab: Người dùng (khóa/mở khóa), Nhóm (gán/gỡ quyền quản lý), Tài liệu và Bài đăng
+// (gỡ nội dung vi phạm), Báo cáo (hàng đợi báo cáo vi phạm). Dữ liệu lấy từ /api/admin/*; xóa nội dung dùng endpoint của module
 // tương ứng (backend đã cho phép vai trò admin).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Container, Form, Modal, Nav, Table } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, ButtonGroup, Card, Container, Form, Modal, Nav, Table } from 'react-bootstrap';
 import AsyncState from '../components/AsyncState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import LoadMore from '../components/LoadMore.jsx';
@@ -20,7 +21,39 @@ const TABS = [
   { key: 'groups', label: 'Nhóm' },
   { key: 'documents', label: 'Tài liệu' },
   { key: 'posts', label: 'Bài đăng' },
+  { key: 'reports', label: 'Báo cáo' },
 ];
+
+const REPORT_FILTERS = [
+  { key: 'pending', label: 'Đang chờ' },
+  { key: 'resolved', label: 'Đã xử lý' },
+  { key: 'dismissed', label: 'Đã bỏ qua' },
+];
+// Khớp ràng buộc `reports.reason` ở migration 0008.
+const REASON_LABELS = {
+  copyright: 'Vi phạm bản quyền',
+  inappropriate: 'Nội dung không phù hợp',
+  spam: 'Spam',
+  other: 'Lý do khác',
+};
+// `path`: trang xem nội dung; `api`: endpoint gỡ nội dung của module tương ứng.
+const REPORT_TARGETS = {
+  document: {
+    label: 'Tài liệu',
+    path: (r) => `/library/${r.target_id}`,
+    api: (r) => `/documents/${r.target_id}`,
+  },
+  post: {
+    label: 'Bài đăng',
+    path: (r) => `/posts/${r.target_id}`,
+    api: (r) => `/posts/${r.target_id}`,
+  },
+  comment: {
+    label: 'Bình luận',
+    path: (r) => `/posts/${r.target.post_id}`,
+    api: (r) => `/posts/${r.target.post_id}/comments/${r.target_id}`,
+  },
+};
 
 const TOAST_MS = 3000;
 
@@ -47,7 +80,7 @@ export default function Admin() {
     <Container className="py-3 py-lg-4 admin-page">
       <header className="mb-3">
         <h1 className="h4 mb-1">Quản trị hệ thống</h1>
-        <p className="text-body-secondary mb-0">Quản lý người dùng, nhóm, tài liệu và bài đăng.</p>
+        <p className="text-body-secondary mb-0">Quản lý người dùng, nhóm, tài liệu, bài đăng và báo cáo vi phạm.</p>
       </header>
 
       <Nav variant="pills" activeKey={tab} onSelect={(k) => setTab(k ?? 'users')}
@@ -63,11 +96,12 @@ export default function Admin() {
       {tab === 'groups' && <GroupsTab />}
       {tab === 'documents' && <DocumentsTab />}
       {tab === 'posts' && <PostsTab />}
+      {tab === 'reports' && <ReportsTab />}
     </Container>
   );
 }
 
-/** Ô tìm kiếm có trễ 300 ms, dùng chung cho bốn tab. */
+/** Ô tìm kiếm có trễ 300 ms, dùng chung cho các tab danh sách. */
 function SearchBox({ value, onChange, placeholder, label }) {
   return (
     <Form onSubmit={(e) => e.preventDefault()} role="search" className="mb-3">
@@ -500,6 +534,112 @@ function PostsTab() {
         <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} endLabel="Đã hết danh sách" />
       </AsyncState>
       <ConfirmDelete target={target} busy={busy} onCancel={() => setTarget(null)} onConfirm={remove} />
+      {toast.node}
+    </>
+  );
+}
+
+/** Hàng đợi báo cáo vi phạm (FR-ADM-04). */
+function ReportsTab() {
+  const [status, setStatus] = useState('pending');
+  const toast = useToast();
+  const [target, setTarget] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const list = usePagedList(
+    (page) => api(`/admin/reports?status=${status}&page=${page}`),
+    [status],
+  );
+
+  // `remove`: gỡ nội dung trước rồi mới đóng báo cáo. Nếu bước đóng lỗi, báo cáo vẫn nằm trong
+  // hàng đợi với ghi chú "nội dung đã bị xóa" để đóng lại.
+  const handle = async (report, next, { remove = false } = {}) => {
+    setBusyId(report.id);
+    try {
+      if (remove) await api(REPORT_TARGETS[report.target_type].api(report), { method: 'DELETE' });
+      await api(`/admin/reports/${report.id}`, { method: 'PATCH', body: { status: next } });
+      if (remove) toast.show('Đã gỡ nội dung và đóng báo cáo.');
+      else toast.show(next === 'resolved' ? 'Đã đánh dấu là đã xử lý.' : 'Đã bỏ qua báo cáo.');
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    } finally {
+      setTarget(null);
+      setBusyId(null);
+      // Tải lại từ đầu: một lần xử lý có thể đóng nhiều báo cáo và làm lệch phân trang.
+      list.reload();
+    }
+  };
+
+  return (
+    <>
+      <ButtonGroup size="sm" className="admin-filter mb-3" aria-label="Lọc theo trạng thái">
+        {REPORT_FILTERS.map((f) => (
+          <Button key={f.key} variant={status === f.key ? 'primary' : 'outline-primary'}
+            aria-pressed={status === f.key} onClick={() => setStatus(f.key)}>
+            {f.label}
+          </Button>
+        ))}
+      </ButtonGroup>
+      <AsyncState
+        loading={list.loading}
+        error={list.error}
+        empty={list.items.length === 0}
+        onRetry={list.retry}
+        loadingLabel="Đang tải danh sách báo cáo…"
+        emptyTitle="Không có báo cáo nào"
+        emptyMessage={status === 'pending' ? 'Hàng đợi đang trống.' : 'Chưa có báo cáo ở trạng thái này.'}
+      >
+        <div className="d-flex flex-column gap-2">
+          {list.items.map((r) => {
+            const type = REPORT_TARGETS[r.target_type];
+            return (
+              <Card key={r.id} className="admin-card">
+                <Card.Body>
+                  <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <Badge bg="secondary">{type.label}</Badge>
+                    <Badge bg="warning" text="dark">{REASON_LABELS[r.reason] ?? r.reason}</Badge>
+                    <span className="small text-body-secondary">
+                      {r.reporter?.full_name ?? 'Không rõ'} báo cáo ngày {fmtDate(r.created_at)}
+                    </span>
+                  </div>
+                  {r.target ? (
+                    <>
+                      <div className="admin-post-content fw-semibold">{r.target.label}</div>
+                      <div className="small text-body-secondary">
+                        Của {r.target.author?.full_name ?? 'Không rõ'} · <Link to={type.path(r)}>Xem nội dung</Link>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-body-secondary">Nội dung đã bị xóa.</div>
+                  )}
+                  {r.detail && <p className="small mt-2 mb-0 text-break">Mô tả: {r.detail}</p>}
+                  {r.status !== 'pending' ? (
+                    <div className="small text-body-secondary mt-2">
+                      {r.status === 'resolved' ? 'Xử lý' : 'Bỏ qua'} bởi {r.resolved_by?.full_name ?? 'Không rõ'}
+                      {' '}ngày {fmtDate(r.resolved_at)}
+                    </div>
+                  ) : (
+                    <div className="d-flex flex-wrap justify-content-end gap-2 mt-2">
+                      <Button size="sm" variant="outline-secondary" disabled={busyId !== null}
+                        onClick={() => handle(r, 'dismissed')}>Bỏ qua</Button>
+                      <Button size="sm" variant="outline-success" disabled={busyId !== null}
+                        onClick={() => handle(r, 'resolved')}>Đã xử lý</Button>
+                      {r.target && (
+                        <Button size="sm" variant="outline-danger" disabled={busyId !== null}
+                          onClick={() => setTarget({ report: r, label: truncate(r.target.label, 80) })}>
+                          Gỡ nội dung
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Card.Body>
+              </Card>
+            );
+          })}
+        </div>
+        <LoadMore hasMore={list.hasMore} loading={list.loadingMore} onLoadMore={list.loadMore} endLabel="Đã hết danh sách" />
+      </AsyncState>
+      <ConfirmDelete target={target} busy={busyId !== null} onCancel={() => setTarget(null)}
+        onConfirm={() => handle(target.report, 'resolved', { remove: true })} />
       {toast.node}
     </>
   );
